@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.doctorxch.PinguinKnips</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+
+  <name>PinguinKnips</name>
+  <summary>Screenshot capture, annotation editor, and system shortcut manager for Linux</summary>
+  <summary xml:lang="de">Screenshot-Aufnahme, Anmerkungs-Editor und System-Tastenkürzel-Manager für Linux</summary>
+
+  <description>
+    <p>
+      PinguinKnips combines instant Windows-style screenshot capture (frozen screen region selection,
+      multi-monitor fullscreen, and active window) with a built-in Cairo annotation editor and a
+      comprehensive system &amp; application shortcut scanner for Fedora and Linux desktops.
+    </p>
+    <ul>
+      <li>Scan, inspect, search, edit, disable, or reset system and custom keyboard shortcuts</li>
+      <li>Detect shortcut conflicts automatically before registering new hotkeys</li>
+      <li>Configurable screenshot hotkeys: Fullscreen (Shift+Win+2), Freeform Region (Shift+Win+3), Active Window (Shift+Win+4)</li>
+      <li>Multi-monitor support: capture all screens combined or only the primary monitor</li>
+      <li>Built-in annotation editor with freehand pen, highlighter, PDF-style arrows, rectangles, circles, text, and arrow callout notes</li>
+      <li>Automatically save to Pictures (configurable) and copy directly to the clipboard</li>
+    </ul>
+  </description>
+
+  <launchable type="desktop-id">io.github.doctorxch.PinguinKnips.desktop</launchable>
+
+  <url type="homepage">https://github.com/DoctorxCH/PinguinKnips</url>
+  <url type="bugtracker">https://github.com/DoctorxCH/PinguinKnips/issues</url>
+  <url type="contact">https://github.com/DoctorxCH/PinguinKnips/issues/new</url>
+  <url type="donation">https://buymeacoffee.com/doctorxch</url>
+
+  <developer id="io.github.doctorxch">
+    <name>Martin Kurka (DoctorxCH)</name>
+  </developer>
+
+  <categories>
+    <category>Graphics</category>
+    <category>2DGraphics</category>
+  </categories>
+
+  <content_rating type="oars-1.1" />
+
+  <releases>
+    <release version="0.1.0" date="2026-12-03">
+      <description>
+        <p>Initial release with frozen-screen region capture, multi-monitor fullscreen, active window capture, Cairo annotation editor, and GNOME/Linux shortcut scanner &amp; manager.</p>
+      </description>
+    </release>
+  </releases>
+</component>

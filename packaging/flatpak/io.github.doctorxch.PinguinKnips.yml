@@ -1,0 +1,34 @@
+app-id: io.github.doctorxch.PinguinKnips
+runtime: org.gnome.Platform
+runtime-version: "48"
+sdk: org.gnome.Sdk
+command: pinguin-knips
+
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --filesystem=xdg-pictures:create
+  - --filesystem=xdg-config/kglobalshortcutsrc:rw
+  - --filesystem=xdg-run/dconf
+  - --filesystem=~/.config/dconf:ro
+  - --talk-name=ca.desrt.dconf
+  - --talk-name=org.freedesktop.portal.Screenshot
+
+modules:
+  - name: python3-pillow
+    buildsystem: simple
+    build-commands:
+      - pip3 install --verbose --exists-action=i --no-index --find-links="file://${PWD}" --prefix=${FLATPAK_DEST} Pillow
+
+  - name: pinguin-knips
+    buildsystem: simple
+    build-commands:
+      - pip3 install --no-build-isolation --no-deps --prefix=${FLATPAK_DEST} .
+      - install -Dm644 data/io.github.doctorxch.PinguinKnips.desktop ${FLATPAK_DEST}/share/applications/io.github.doctorxch.PinguinKnips.desktop
+      - install -Dm644 data/io.github.doctorxch.PinguinKnips.metainfo.xml ${FLATPAK_DEST}/share/metainfo/io.github.doctorxch.PinguinKnips.metainfo.xml
+      - install -Dm644 data/icons/hicolor/scalable/apps/io.github.doctorxch.PinguinKnips.svg ${FLATPAK_DEST}/share/icons/hicolor/scalable/apps/io.github.doctorxch.PinguinKnips.svg
+    sources:
+      - type: dir
+        path: ../..

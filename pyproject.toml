@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pinguin-knips"
+version = "0.1.0"
+description = "Linux screenshot, annotation editor, and system shortcut manager for Fedora/GNOME and Linux desktops (GTK4 + Libadwaita)"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [
+  { name = "Martin Kurka (DoctorxCH)" }
+]
+keywords = ["linux", "screenshot", "annotations", "shortcuts", "keybindings", "gtk4", "libadwaita", "fedora", "wayland"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: X11 Applications :: GTK",
+  "Intended Audience :: End Users/Desktop",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Topic :: Multimedia :: Graphics :: Capture :: Screen Capture",
+]
+dependencies = [
+  "PyGObject>=3.46",
+  "Pillow>=10.0",
+  "pycairo>=1.24",
+]
+
+[project.scripts]
+pinguin-knips = "pinguin_knips.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/DoctorxCH/PinguinKnips"
+Issues = "https://github.com/DoctorxCH/PinguinKnips/issues"
+Donate = "https://buymeacoffee.com/doctorxch"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+pinguin_knips = ["locales/*.json", "assets/*.png"]
