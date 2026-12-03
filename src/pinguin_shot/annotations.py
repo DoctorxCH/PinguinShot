@@ -1,4 +1,4 @@
-"""Vector annotation model and shared Cairo renderer for PinguinKnips."""
+"""Vector annotation model and shared Cairo renderer for PinguinShot."""
 
 from __future__ import annotations
 

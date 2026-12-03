@@ -2,18 +2,18 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-APP_ID="io.github.doctorxch.PinguinKnips"
-APP_SHARE_DIR="${HOME}/.local/share/pinguin-knips/app"
+APP_ID="io.github.doctorxch.PinguinShot"
+APP_SHARE_DIR="${HOME}/.local/share/pinguin-shot/app"
 LOCAL_BIN="${HOME}/.local/bin"
 LOCAL_APPS="${HOME}/.local/share/applications"
 LOCAL_ICON_DIR="${HOME}/.local/share/icons/hicolor/scalable/apps"
 
 log() {
-    printf '[PinguinKnips] %s\n' "$*"
+    printf '[PinguinShot] %s\n' "$*"
 }
 
 err() {
-    printf '[PinguinKnips] FEHLER / ERROR: %s\n' "$*" >&2
+    printf '[PinguinShot] FEHLER / ERROR: %s\n' "$*" >&2
 }
 
 if ! command -v python3 >/dev/null 2>&1; then
@@ -37,25 +37,25 @@ EOF
     exit 1
 fi
 
-[[ -d "${SCRIPT_DIR}/src/pinguin_knips" ]] || {
-    err "Quellverzeichnis nicht gefunden: ${SCRIPT_DIR}/src/pinguin_knips"
+[[ -d "${SCRIPT_DIR}/src/pinguin_shot" ]] || {
+    err "Quellverzeichnis nicht gefunden: ${SCRIPT_DIR}/src/pinguin_shot"
     exit 1
 }
 
 log "Installiere Programmdateien nach ${APP_SHARE_DIR} ..."
 rm -rf "${APP_SHARE_DIR}"
 mkdir -p "${APP_SHARE_DIR}"
-cp -R "${SCRIPT_DIR}/src/pinguin_knips" "${APP_SHARE_DIR}/pinguin_knips"
+cp -R "${SCRIPT_DIR}/src/pinguin_shot" "${APP_SHARE_DIR}/pinguin_shot"
 
-log "Installiere Starter-Befehl nach ${LOCAL_BIN}/pinguin-knips ..."
+log "Installiere Starter-Befehl nach ${LOCAL_BIN}/pinguin-shot ..."
 mkdir -p "${LOCAL_BIN}"
-cat > "${LOCAL_BIN}/pinguin-knips" <<EOF
+cat > "${LOCAL_BIN}/pinguin-shot" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
 PYTHONPATH="${APP_SHARE_DIR}\${PYTHONPATH:+:\$PYTHONPATH}" \\
-  exec python3 -m pinguin_knips "\$@"
+  exec python3 -m pinguin_shot "\$@"
 EOF
-chmod +x "${LOCAL_BIN}/pinguin-knips"
+chmod +x "${LOCAL_BIN}/pinguin-shot"
 
 log "Installiere SVG-Icon nach ${LOCAL_ICON_DIR} ..."
 mkdir -p "${LOCAL_ICON_DIR}"
@@ -64,7 +64,7 @@ cp -f "${SCRIPT_DIR}/data/icons/hicolor/scalable/apps/${APP_ID}.svg" \
 
 log "Installiere Desktop-Starter nach ${LOCAL_APPS}/${APP_ID}.desktop ..."
 mkdir -p "${LOCAL_APPS}"
-sed "s|^Exec=pinguin-knips %F$|Exec=\"${LOCAL_BIN}/pinguin-knips\" %F|" \
+sed "s|^Exec=pinguin-shot %F$|Exec=\"${LOCAL_BIN}/pinguin-shot\" %F|" \
   "${SCRIPT_DIR}/data/${APP_ID}.desktop" > "${LOCAL_APPS}/${APP_ID}.desktop"
 
 if command -v update-desktop-database >/dev/null 2>&1; then
@@ -76,7 +76,7 @@ if command -v gtk-update-icon-cache >/dev/null 2>&1; then
 fi
 
 log "Installation abgeschlossen!"
-log "Starte PinguinKnips über das Anwendungsmenü oder per Terminal: pinguin-knips"
+log "Starte PinguinShot über das Anwendungsmenü oder per Terminal: pinguin-shot"
 
 case ":${PATH}:" in
     *":${LOCAL_BIN}:"*) ;;

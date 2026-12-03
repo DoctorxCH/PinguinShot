@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>io.github.doctorxch.PinguinKnips</id>
+  <id>io.github.doctorxch.PinguinShot</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
 
-  <name>PinguinKnips</name>
+  <name>PinguinShot</name>
   <summary>Screenshot capture, annotation editor, and system shortcut manager for Linux</summary>
   <summary xml:lang="de">Screenshot-Aufnahme, Anmerkungs-Editor und System-Tastenkürzel-Manager für Linux</summary>
 
   <description>
     <p>
-      PinguinKnips combines instant Windows-style screenshot capture (frozen screen region selection,
+      PinguinShot combines instant Windows-style screenshot capture (frozen screen region selection,
       multi-monitor fullscreen, and active window) with a built-in Cairo annotation editor and a
       comprehensive system &amp; application shortcut scanner for Fedora and Linux desktops.
     </p>
@@ -24,11 +24,11 @@
     </ul>
   </description>
 
-  <launchable type="desktop-id">io.github.doctorxch.PinguinKnips.desktop</launchable>
+  <launchable type="desktop-id">io.github.doctorxch.PinguinShot.desktop</launchable>
 
-  <url type="homepage">https://github.com/DoctorxCH/PinguinKnips</url>
-  <url type="bugtracker">https://github.com/DoctorxCH/PinguinKnips/issues</url>
-  <url type="contact">https://github.com/DoctorxCH/PinguinKnips/issues/new</url>
+  <url type="homepage">https://github.com/DoctorxCH/PinguinShot</url>
+  <url type="bugtracker">https://github.com/DoctorxCH/PinguinShot/issues</url>
+  <url type="contact">https://github.com/DoctorxCH/PinguinShot/issues/new</url>
   <url type="donation">https://buymeacoffee.com/doctorxch</url>
 
   <developer id="io.github.doctorxch">

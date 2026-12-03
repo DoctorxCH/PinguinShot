@@ -239,8 +239,8 @@ def detect_current_monitor_index(monitors: List[MonitorInfo]) -> Optional[int]:
     return 0
 
 
-def _register_portal_app_id() -> None:
-    """Register APP_ID with xdg-desktop-portal Registry when running outside Flatpak."""
+def register_portal_app_id() -> None:
+    """Register APP_ID with xdg-desktop-portal Registry before Adw/Xdp talks to portals."""
     if Path("/.flatpak-info").is_file():
         return
     try:
@@ -303,7 +303,7 @@ def _take_portal_screenshot_async(
     except Exception:
         return False
 
-    _register_portal_app_id()
+    register_portal_app_id()
     portal = Xdp.Portal()
     xdp_parent = _safe_xdp_parent(parent_window)
     flags = Xdp.ScreenshotFlags.INTERACTIVE if interactive else Xdp.ScreenshotFlags(0)
@@ -334,10 +334,10 @@ def _capture_via_dbus_portal(interactive: bool = False) -> Optional[Path]:
     except Exception:
         return None
 
-    _register_portal_app_id()
+    register_portal_app_id()
     bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
     sender = bus.get_unique_name().lstrip(":").replace(".", "_")
-    token = f"pinguin_knips_{uuid.uuid4().hex[:12]}"
+    token = f"pinguin_shot_{uuid.uuid4().hex[:12]}"
     request_path = f"/org/freedesktop/portal/desktop/request/{sender}/{token}"
 
     result_holder: dict = {"path": None, "cancelled": False}
@@ -396,7 +396,7 @@ def _capture_via_dbus_portal(interactive: bool = False) -> Optional[Path]:
 
 
 def _make_temp_png() -> Path:
-    fd, path = tempfile.mkstemp(prefix="pinguin_knips_", suffix=".png")
+    fd, path = tempfile.mkstemp(prefix="pinguin_shot_", suffix=".png")
     os.close(fd)
     return Path(path)
 

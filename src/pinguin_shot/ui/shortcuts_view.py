@@ -28,7 +28,7 @@ from .dialogs import NewCustomShortcutDialog, ShortcutCaptureDialog  # noqa: E40
 
 
 class ShortcutsView(Gtk.Box):
-    """Manage PinguinKnips capture hotkeys and all scanned system/app shortcuts."""
+    """Manage PinguinShot capture hotkeys and all scanned system/app shortcuts."""
 
     def __init__(
         self,
@@ -60,7 +60,7 @@ class ShortcutsView(Gtk.Box):
         scroll.set_child(clamp)
         self.append(scroll)
 
-        # PinguinKnips Shortcuts Group
+        # PinguinShot Shortcuts Group
         ping_header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         ping_title_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
         ptitle = Gtk.Label(label=t("shortcuts.pinguin_group"), xalign=0)
@@ -141,19 +141,19 @@ class ShortcutsView(Gtk.Box):
 
         lang = get_language()
 
-        # 1. PinguinKnips rows
+        # 1. PinguinShot rows
         for entry in self._entries:
-            if entry.source == "pinguin-knips":
+            if entry.source == "pinguin-shot":
                 row = self._build_entry_row(entry, lang, is_pinguin=True)
                 self._pinguin_group.add(row)
                 self._pinguin_rows.append(row)
 
-        # 2. Scanned rows (exclude pinguin-knips config rows and synced pinguin-knips custom entries to avoid clutter)
+        # 2. Scanned rows (exclude pinguin-shot config rows and synced pinguin-shot custom entries to avoid clutter)
         scanned = [
             e
             for e in self._entries
-            if e.source != "pinguin-knips"
-            and not (e.source == "gnome-custom" and "pinguin-knips-" in e.custom_path)
+            if e.source != "pinguin-shot"
+            and not (e.source == "gnome-custom" and "pinguin-shot-" in e.custom_path)
         ]
 
         active_count = sum(1 for e in scanned if e.enabled)
@@ -280,7 +280,7 @@ class ShortcutsView(Gtk.Box):
                 set_shortcut_accelerators(entry, new_list, self._config)
                 save_config(self._config)
                 self._on_toast(t("shortcuts.updated_toast", name=entry.name))
-            if entry.source == "pinguin-knips" and self._on_pinguin_shortcuts_changed:
+            if entry.source == "pinguin-shot" and self._on_pinguin_shortcuts_changed:
                 self._on_pinguin_shortcuts_changed()
             self.rescan()
 
@@ -291,7 +291,7 @@ class ShortcutsView(Gtk.Box):
         if disable_shortcut(entry, self._config):
             save_config(self._config)
             self._on_toast(t("shortcuts.disabled_toast", name=entry.name))
-            if entry.source == "pinguin-knips" and self._on_pinguin_shortcuts_changed:
+            if entry.source == "pinguin-shot" and self._on_pinguin_shortcuts_changed:
                 self._on_pinguin_shortcuts_changed()
             self.rescan()
 
@@ -299,7 +299,7 @@ class ShortcutsView(Gtk.Box):
         if enable_shortcut(entry, self._config):
             save_config(self._config)
             self._on_toast(t("shortcuts.enabled_toast", name=entry.name))
-            if entry.source == "pinguin-knips" and self._on_pinguin_shortcuts_changed:
+            if entry.source == "pinguin-shot" and self._on_pinguin_shortcuts_changed:
                 self._on_pinguin_shortcuts_changed()
             self.rescan()
 
@@ -307,7 +307,7 @@ class ShortcutsView(Gtk.Box):
         if reset_shortcut(entry, self._config):
             save_config(self._config)
             self._on_toast(t("shortcuts.reset_toast", name=entry.name))
-            if entry.source == "pinguin-knips" and self._on_pinguin_shortcuts_changed:
+            if entry.source == "pinguin-shot" and self._on_pinguin_shortcuts_changed:
                 self._on_pinguin_shortcuts_changed()
             self.rescan()
 

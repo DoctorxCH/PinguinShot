@@ -731,7 +731,7 @@ class EditorView(Gtk.Box):
             return
         import tempfile, os
 
-        fd, tmp_name = tempfile.mkstemp(prefix="pinguin_knips_clip_", suffix=".png")
+        fd, tmp_name = tempfile.mkstemp(prefix="pinguin_shot_clip_", suffix=".png")
         os.close(fd)
         tmp_path = Path(tmp_name)
         try:

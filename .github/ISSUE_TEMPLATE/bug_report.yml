@@ -1,12 +1,12 @@
 name: Bug Report
-description: Report a problem or compatibility issue in PinguinKnips
+description: Report a problem or compatibility issue in PinguinShot
 title: "[Bug]: "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for reporting an issue! You can also use the built-in **Report Bug** dialog inside PinguinKnips to prefill this form with your system info.
+        Thank you for reporting an issue! You can also use the built-in **Report Bug** dialog inside PinguinShot to prefill this form with your system info.
   - type: dropdown
     id: category
     attributes:
@@ -30,5 +30,5 @@ body:
     id: sysinfo
     attributes:
       label: System Information
-      description: Linux distribution, desktop environment (GNOME / KDE / etc.), Wayland vs. X11, and PinguinKnips version.
+      description: Linux distribution, desktop environment (GNOME / KDE / etc.), Wayland vs. X11, and PinguinShot version.
       render: text

@@ -1,4 +1,4 @@
-"""CLI & GUI entrypoint for PinguinKnips."""
+"""CLI & GUI entrypoint for PinguinShot."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from .shortcuts import scan_all_shortcuts, sync_pinguin_shortcuts_to_gnome
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="pinguin-knips",
+        prog="pinguin-shot",
         description="Screenshot capture, annotation editor, and system shortcut manager for Linux.",
     )
     parser.add_argument(
@@ -41,7 +41,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--sync-shortcuts",
         action="store_true",
-        help="Register PinguinKnips global shortcuts in GNOME and exit.",
+        help="Register PinguinShot global shortcuts in GNOME and exit.",
     )
     parser.add_argument(
         "--version",
@@ -79,17 +79,19 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.sync_shortcuts:
         cfg = load_config()
         ok = sync_pinguin_shortcuts_to_gnome(cfg)
-        print("Synced PinguinKnips shortcuts to GNOME." if ok else "GNOME GSettings not available.")
+        print("Synced PinguinShot shortcuts to GNOME." if ok else "GNOME GSettings not available.")
         return 0 if ok else 1
 
     from gi.repository import GLib
-    from .ui.app import PinguinKnipsApp
+    from .capture import register_portal_app_id
+    from .ui.app import PinguinShotApp
 
     GLib.set_prgname(APP_ID)
     GLib.set_application_name(APP_NAME)
+    register_portal_app_id()
 
     initial_file = Path(args.image).expanduser().resolve() if args.image else None
-    app = PinguinKnipsApp(initial_file=initial_file, initial_capture=args.capture)
+    app = PinguinShotApp(initial_file=initial_file, initial_capture=args.capture)
 
     # Forward clean flags to Gio.Application so single-instance remote invocation works too
     forwarded = [APP_ID]

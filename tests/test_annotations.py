@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from pinguin_knips.annotations import (
+from pinguin_shot.annotations import (
     Annotation,
     export_annotated_image,
     hit_test_annotation,

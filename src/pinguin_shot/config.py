@@ -1,4 +1,4 @@
-"""Persistent JSON configuration for PinguinKnips."""
+"""Persistent JSON configuration for PinguinShot."""
 
 from __future__ import annotations
 
@@ -18,9 +18,9 @@ DEFAULT_SHORTCUTS: Dict[str, str] = {
 
 
 def get_config_dir() -> Path:
-    """Return user config directory for PinguinKnips."""
+    """Return user config directory for PinguinShot."""
     base = Path(os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config"))
-    return base / "pinguin-knips"
+    return base / "pinguin-shot"
 
 
 def get_default_pictures_dir() -> Path:
@@ -49,7 +49,7 @@ def get_default_pictures_dir() -> Path:
 
 @dataclass
 class AppConfig:
-    """Application settings persisted in ~/.config/pinguin-knips/settings.json."""
+    """Application settings persisted in ~/.config/pinguin-shot/settings.json."""
 
     save_dir: str = field(default_factory=lambda: str(get_default_pictures_dir()))
     copy_to_clipboard: bool = True
@@ -61,7 +61,7 @@ class AppConfig:
     capture_delay_ms: int = 150
     hide_main_window: bool = True
     file_format: str = "png"  # "png" or "jpeg"
-    filename_pattern: str = "PinguinKnips_%Y-%m-%d_%H-%M-%S"
+    filename_pattern: str = "PinguinShot_%Y-%m-%d_%H-%M-%S"
     shortcut_fullscreen: str = DEFAULT_SHORTCUTS["fullscreen"]
     shortcut_area: str = DEFAULT_SHORTCUTS["area"]
     shortcut_window: str = DEFAULT_SHORTCUTS["window"]
@@ -160,7 +160,7 @@ def build_output_path(cfg: AppConfig, now: Optional[datetime] = None) -> Path:
     """Build a collision-free output file path in `cfg.get_save_path()`."""
     save_dir = cfg.get_save_path()
     save_dir.mkdir(parents=True, exist_ok=True)
-    stamp = (now or datetime.now()).strftime(cfg.filename_pattern or "PinguinKnips_%Y-%m-%d_%H-%M-%S")
+    stamp = (now or datetime.now()).strftime(cfg.filename_pattern or "PinguinShot_%Y-%m-%d_%H-%M-%S")
     ext = "jpg" if cfg.file_format == "jpeg" else "png"
     candidate = save_dir / f"{stamp}.{ext}"
     counter = 1

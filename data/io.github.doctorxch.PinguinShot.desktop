@@ -1,15 +1,15 @@
 [Desktop Entry]
-Name=PinguinKnips
+Name=PinguinShot
 GenericName=Screenshot & Shortcut Manager
 GenericName[de]=Screenshot- & Tastenkürzel-Manager
 Comment=Take fullscreen, freeform region, or window screenshots, annotate them, and manage system shortcuts
 Comment[de]=Vollbild-, Bereichs- oder Fenster-Screenshots aufnehmen, direkt annotieren und System-Tastenkürzel verwalten
-Exec=pinguin-knips %F
-Icon=io.github.doctorxch.PinguinKnips
+Exec=pinguin-shot %F
+Icon=io.github.doctorxch.PinguinShot
 Terminal=false
 Type=Application
 Categories=Graphics;2DGraphics;
 MimeType=image/png;image/jpeg;image/webp;
 Keywords=screenshot;capture;annotate;shortcuts;keybindings;screen;snipping;
 StartupNotify=true
-StartupWMClass=io.github.doctorxch.PinguinKnips
+StartupWMClass=io.github.doctorxch.PinguinShot

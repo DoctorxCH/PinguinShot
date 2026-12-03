@@ -288,7 +288,7 @@ def _scan_gnome_gsettings() -> List[ShortcutEntry]:
                 name = custom.get_string("name") or Path(path.rstrip("/")).name
                 command = custom.get_string("command") or ""
                 binding = custom.get_string("binding") or ""
-                is_pinguin = "pinguin-knips" in command or "pinguin-knips-" in path
+                is_pinguin = "pinguin-shot" in command or "pinguin-shot-" in path
                 entries.append(
                     ShortcutEntry(
                         id=f"gnome-custom:{path}",
@@ -504,17 +504,17 @@ def _scan_app_configs(config_home: Path) -> List[ShortcutEntry]:
 
 def _build_pinguin_entries(cfg: AppConfig) -> List[ShortcutEntry]:
     specs = (
-        ("fullscreen", "PinguinKnips: Vollbild / Fullscreen", cfg.shortcut_fullscreen),
-        ("area", "PinguinKnips: Freiform-Bereich / Area", cfg.shortcut_area),
-        ("window", "PinguinKnips: Aktuelles Fenster / Active Window", cfg.shortcut_window),
+        ("fullscreen", "PinguinShot: Vollbild / Fullscreen", cfg.shortcut_fullscreen),
+        ("area", "PinguinShot: Freiform-Bereich / Area", cfg.shortcut_area),
+        ("window", "PinguinShot: Aktuelles Fenster / Active Window", cfg.shortcut_window),
     )
     return [
         ShortcutEntry(
-            id=f"pinguin-knips:{mode}",
-            source="pinguin-knips",
+            id=f"pinguin-shot:{mode}",
+            source="pinguin-shot",
             category="pinguin",
             name=title,
-            description=f"pinguin-knips --capture {mode}",
+            description=f"pinguin-shot --capture {mode}",
             accelerators=[accel] if accel else [],
             editable=True,
             pinguin_mode=mode,
@@ -538,11 +538,11 @@ def annotate_conflicts(entries: List[ShortcutEntry]) -> List[ShortcutEntry]:
     for group in by_norm.values():
         if len(group) < 2:
             continue
-        # Ignore self-match between pinguin-knips config entry and its synced gnome-custom entry
+        # Ignore self-match between pinguin-shot config entry and its synced gnome-custom entry
         real_ids = {
             e.id
             for e in group
-            if not (e.source == "gnome-custom" and "pinguin-knips" in (e.command + e.custom_path))
+            if not (e.source == "gnome-custom" and "pinguin-shot" in (e.command + e.custom_path))
         }
         if len(real_ids) < 2:
             continue
@@ -552,14 +552,14 @@ def annotate_conflicts(entries: List[ShortcutEntry]) -> List[ShortcutEntry]:
                 for other in group
                 if other.id != entry.id
                 and not (
-                    entry.source == "pinguin-knips"
+                    entry.source == "pinguin-shot"
                     and other.source == "gnome-custom"
-                    and "pinguin-knips" in (other.command + other.custom_path)
+                    and "pinguin-shot" in (other.command + other.custom_path)
                 )
                 and not (
-                    other.source == "pinguin-knips"
+                    other.source == "pinguin-shot"
                     and entry.source == "gnome-custom"
-                    and "pinguin-knips" in (entry.command + entry.custom_path)
+                    and "pinguin-shot" in (entry.command + entry.custom_path)
                 )
             ]
             for o in others:
@@ -573,7 +573,7 @@ def scan_all_shortcuts(
     config_home: Optional[Path] = None,
     include_gnome: bool = True,
 ) -> List[ShortcutEntry]:
-    """Scan PinguinKnips, GNOME GSettings, KDE, XFCE, Sway/Hyprland, and app shortcuts."""
+    """Scan PinguinShot, GNOME GSettings, KDE, XFCE, Sway/Hyprland, and app shortcuts."""
     active_cfg = cfg or AppConfig()
     home_cfg = config_home or Path(active_cfg.save_dir and Path.home() / ".config")
     if config_home is None:
@@ -616,10 +616,10 @@ def set_shortcut_accelerators(
     new_accels: List[str],
     cfg: AppConfig,
 ) -> bool:
-    """Apply updated accelerators to a shortcut entry (PinguinKnips, GNOME, or KDE)."""
+    """Apply updated accelerators to a shortcut entry (PinguinShot, GNOME, or KDE)."""
     cleaned = [to_gnome_accelerator(a) for a in new_accels if normalize_accelerator(a)]
 
-    if entry.source == "pinguin-knips" and entry.pinguin_mode:
+    if entry.source == "pinguin-shot" and entry.pinguin_mode:
         cfg.set_shortcut(entry.pinguin_mode, cleaned[0] if cleaned else "")
         entry.accelerators = cleaned[:1]
         sync_pinguin_shortcuts_to_gnome(cfg)
@@ -676,7 +676,7 @@ def enable_shortcut(entry: ShortcutEntry, cfg: AppConfig) -> bool:
 
 def reset_shortcut(entry: ShortcutEntry, cfg: AppConfig) -> bool:
     """Reset a GNOME GSettings shortcut back to its schema default."""
-    if entry.source == "pinguin-knips" and entry.pinguin_mode:
+    if entry.source == "pinguin-shot" and entry.pinguin_mode:
         from .config import DEFAULT_SHORTCUTS
 
         default_acc = DEFAULT_SHORTCUTS.get(entry.pinguin_mode, "")
@@ -700,15 +700,15 @@ def reset_shortcut(entry: ShortcutEntry, cfg: AppConfig) -> bool:
 
 
 def resolve_pinguin_command(mode: str) -> str:
-    """Resolve the absolute command line for a global PinguinKnips shortcut."""
-    local_bin = Path.home() / ".local" / "bin" / "pinguin-knips"
+    """Resolve the absolute command line for a global PinguinShot shortcut."""
+    local_bin = Path.home() / ".local" / "bin" / "pinguin-shot"
     if local_bin.is_file():
         return f"{local_bin} --capture {mode}"
-    found = shutil.which("pinguin-knips")
+    found = shutil.which("pinguin-shot")
     if found:
         return f"{found} --capture {mode}"
     src_dir = Path(__file__).resolve().parents[2]
-    return f"env PYTHONPATH={src_dir} {sys.executable} -m pinguin_knips --capture {mode}"
+    return f"env PYTHONPATH={src_dir} {sys.executable} -m pinguin_shot --capture {mode}"
 
 
 def create_custom_gnome_shortcut(name: str, command: str, binding: str, slug: Optional[str] = None) -> str:
@@ -769,7 +769,7 @@ def delete_custom_gnome_shortcut(custom_path: str) -> bool:
 
 
 def sync_pinguin_shortcuts_to_gnome(cfg: AppConfig) -> bool:
-    """Register or update the 3 PinguinKnips screenshot hotkeys in GNOME custom keybindings."""
+    """Register or update the 3 PinguinShot screenshot hotkeys in GNOME custom keybindings."""
     if not _gsettings_available():
         return False
     try:
@@ -782,10 +782,17 @@ def sync_pinguin_shortcuts_to_gnome(cfg: AppConfig) -> bool:
         if schema_src is None or schema_src.lookup(CUSTOM_KEYBINDINGS_SCHEMA, True) is None:
             return False
 
+        # Clean up legacy pinguin-knips custom paths if upgrading
+        media_settings = Gio.Settings.new(CUSTOM_KEYBINDINGS_SCHEMA)
+        existing_paths = list(media_settings.get_strv("custom-keybindings"))
+        for old_path in existing_paths:
+            if "pinguin-knips-" in old_path:
+                delete_custom_gnome_shortcut(old_path)
+
         specs = (
-            ("pinguin-knips-fullscreen", "PinguinKnips: Fullscreen", "fullscreen", cfg.shortcut_fullscreen),
-            ("pinguin-knips-area", "PinguinKnips: Area", "area", cfg.shortcut_area),
-            ("pinguin-knips-window", "PinguinKnips: Window", "window", cfg.shortcut_window),
+            ("pinguin-shot-fullscreen", "PinguinShot: Fullscreen", "fullscreen", cfg.shortcut_fullscreen),
+            ("pinguin-shot-area", "PinguinShot: Area", "area", cfg.shortcut_area),
+            ("pinguin-shot-window", "PinguinShot: Window", "window", cfg.shortcut_window),
         )
         for slug, label, mode, binding in specs:
             create_custom_gnome_shortcut(
@@ -800,7 +807,7 @@ def sync_pinguin_shortcuts_to_gnome(cfg: AppConfig) -> bool:
 
 
 def get_pinguin_gnome_sync_status(cfg: AppConfig) -> Tuple[bool, bool]:
-    """Return `(gnome_supported, all_synced)` for PinguinKnips global shortcuts."""
+    """Return `(gnome_supported, all_synced)` for PinguinShot global shortcuts."""
     if not _gsettings_available():
         return (False, False)
     try:
@@ -816,9 +823,9 @@ def get_pinguin_gnome_sync_status(cfg: AppConfig) -> Tuple[bool, bool]:
         media_settings = Gio.Settings.new(CUSTOM_KEYBINDINGS_SCHEMA)
         existing = set(media_settings.get_strv("custom-keybindings"))
         expected = (
-            ("pinguin-knips-fullscreen", cfg.shortcut_fullscreen),
-            ("pinguin-knips-area", cfg.shortcut_area),
-            ("pinguin-knips-window", cfg.shortcut_window),
+            ("pinguin-shot-fullscreen", cfg.shortcut_fullscreen),
+            ("pinguin-shot-area", cfg.shortcut_area),
+            ("pinguin-shot-window", cfg.shortcut_window),
         )
         for slug, accel in expected:
             path = f"{CUSTOM_KEYBINDINGS_PREFIX}{slug}/"

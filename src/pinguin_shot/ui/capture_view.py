@@ -16,7 +16,8 @@ from .. import APP_ID  # noqa: E402
 from ..capture import copy_image_to_clipboard  # noqa: E402
 from ..config import AppConfig, save_config  # noqa: E402
 from ..i18n import get_language, t  # noqa: E402
-from ..shortcuts import format_accelerator_display, get_pinguin_gnome_sync_status, sync_pinguin_shortcuts_to_gnome  # noqa: E402
+from ..permissions import check_portal_screenshot_permission, check_shortcuts_readiness  # noqa: E402
+from ..shortcuts import format_accelerator_display  # noqa: E402
 
 
 class CaptureView(Gtk.Box):
@@ -30,6 +31,7 @@ class CaptureView(Gtk.Box):
         on_open_editor: Callable[[Path], None],
         on_open_support: Callable[[], None],
         on_toast: Callable[[str], None],
+        on_open_setup: Optional[Callable[[], None]] = None,
     ) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         self._window = window
@@ -38,6 +40,7 @@ class CaptureView(Gtk.Box):
         self._on_open_editor = on_open_editor
         self._on_open_support = on_open_support
         self._on_toast = on_toast
+        self._on_open_setup = on_open_setup
 
         self._shortcut_pills: dict[str, Gtk.Label] = {}
         self._recent_rows: List[Gtk.Widget] = []
@@ -51,12 +54,13 @@ class CaptureView(Gtk.Box):
         scroll.set_child(clamp)
         self.append(scroll)
 
-        # Optional GNOME sync banner if not registered yet
-        gnome_ok, synced = get_pinguin_gnome_sync_status(self._config)
+        # Setup / permissions banner when portal or GNOME shortcuts aren't ready yet
+        portal_ok, _ = check_portal_screenshot_permission()
+        sc_ok, _cnt, _names = check_shortcuts_readiness(self._config)
         self._sync_banner = Adw.Banner(
-            title=t("capture.sync_banner_title"),
-            button_label=t("capture.sync_banner_btn"),
-            revealed=(gnome_ok and not synced),
+            title=t("capture.setup_banner_title"),
+            button_label=t("capture.setup_banner_btn"),
+            revealed=(not portal_ok or not sc_ok),
         )
         self._sync_banner.connect("button-clicked", self._on_sync_clicked)
         vbox.append(self._sync_banner)
@@ -197,9 +201,8 @@ class CaptureView(Gtk.Box):
         vbox.append(support_btn)
 
     def _on_sync_clicked(self, _banner: Adw.Banner) -> None:
-        if sync_pinguin_shortcuts_to_gnome(self._config):
-            self._sync_banner.set_revealed(False)
-            self._on_toast(t("shortcuts.synced_toast"))
+        if self._on_open_setup is not None:
+            self._on_open_setup()
 
     def refresh_shortcut_labels(self) -> None:
         lang = get_language()
@@ -208,8 +211,9 @@ class CaptureView(Gtk.Box):
                 self._shortcut_pills[mode].set_text(
                     format_accelerator_display(self._config.get_shortcut(mode), lang)
                 )
-        gnome_ok, synced = get_pinguin_gnome_sync_status(self._config)
-        self._sync_banner.set_revealed(gnome_ok and not synced)
+        portal_ok, _ = check_portal_screenshot_permission()
+        sc_ok, _cnt, _names = check_shortcuts_readiness(self._config)
+        self._sync_banner.set_revealed(not portal_ok or not sc_ok)
 
     def refresh_recent(self) -> None:
         for row in self._recent_rows:

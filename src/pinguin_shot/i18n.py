@@ -1,7 +1,7 @@
 """Extensible JSON-based internationalization (i18n) helper.
 
 Contributors can add a new language by placing a `<lang>.json` file inside
-`src/pinguin_knips/locales/` with a `"_language_name"` metadata key.
+`src/pinguin_shot/locales/` with a `"_language_name"` metadata key.
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""Main Libadwaita window and application entrypoint for PinguinKnips."""
+"""Main Libadwaita window and application entrypoint for PinguinShot."""
 
 from __future__ import annotations
 
@@ -27,6 +27,7 @@ from ..capture import (  # noqa: E402
     crop_for_monitor,
     get_active_window_size,
     get_window_monitor_index,
+    register_portal_app_id,
     save_image_file,
     try_direct_window_capture_sync,
 )
@@ -40,7 +41,7 @@ from ..i18n import (  # noqa: E402
 )
 from .area_overlay import AreaSelectionOverlay  # noqa: E402
 from .capture_view import CaptureView  # noqa: E402
-from .dialogs import BugReportDialog, SupportDialog  # noqa: E402
+from .dialogs import BugReportDialog, SetupPermissionsDialog, SupportDialog  # noqa: E402
 from .editor_view import EditorView  # noqa: E402
 from .settings_view import SettingsView  # noqa: E402
 from .shortcuts_view import ShortcutsView  # noqa: E402
@@ -119,10 +120,10 @@ APP_CSS = """
 """
 
 
-class PinguinKnipsWindow(Adw.ApplicationWindow):
-    """Main PinguinKnips window with Capture, Editor, Shortcuts, and Settings tabs."""
+class PinguinShotWindow(Adw.ApplicationWindow):
+    """Main PinguinShot window with Capture, Editor, Shortcuts, and Settings tabs."""
 
-    def __init__(self, app: "PinguinKnipsApp", config: AppConfig) -> None:
+    def __init__(self, app: "PinguinShotApp", config: AppConfig) -> None:
         super().__init__(application=app, title=APP_NAME, default_width=980, default_height=760)
         self.set_icon_name(APP_ID)
         self._config = config
@@ -142,6 +143,7 @@ class PinguinKnipsWindow(Adw.ApplicationWindow):
             on_open_editor=self.open_in_editor,
             on_open_support=self.open_support,
             on_toast=self._show_toast,
+            on_open_setup=self.open_setup,
         )
         self._editor_view = EditorView(
             self,
@@ -249,6 +251,7 @@ class PinguinKnipsWindow(Adw.ApplicationWindow):
     def _build_main_menu_button(self) -> Gtk.MenuButton:
         menu = Gio.Menu()
         menu.append(t("menu.open_image"), "app.open-image")
+        menu.append(t("menu.setup"), "app.setup")
         menu.append(t("menu.report_bug"), "app.report-bug")
         support_sec = Gio.Menu()
         support_sec.append(t("menu.support"), "app.support")
@@ -271,6 +274,15 @@ class PinguinKnipsWindow(Adw.ApplicationWindow):
         dlg = SupportDialog(self)
         dlg.present(self)
 
+    def open_setup(self) -> None:
+        dlg = SetupPermissionsDialog(
+            self,
+            self._config,
+            on_toast=self._show_toast,
+            on_changed=self._on_config_changed,
+        )
+        dlg.present(self)
+
     def open_in_editor(self, image_path: Path, saved_path: Optional[Path] = None) -> None:
         """Load `image_path` into the annotation editor and focus the Editor tab."""
         self._editor_view.load_image(image_path, saved_path=saved_path or image_path)
@@ -285,7 +297,7 @@ class PinguinKnipsWindow(Adw.ApplicationWindow):
     def start_capture(self, mode: str) -> None:
         """Start capture from inside the GUI (optionally hiding window first)."""
         app = self.get_application()
-        if not isinstance(app, PinguinKnipsApp):
+        if not isinstance(app, PinguinShotApp):
             return
         active_monitor_idx = get_window_monitor_index(self)
         delay = max(180 if self._config.hide_main_window else 0, self._config.capture_delay_ms)
@@ -322,7 +334,7 @@ class PinguinKnipsWindow(Adw.ApplicationWindow):
         self._toast_overlay.add_toast(Adw.Toast(title=text))
 
 
-class PinguinKnipsApp(Adw.Application):
+class PinguinShotApp(Adw.Application):
     """Libadwaita application supporting GUI, CLI captures, and file opening."""
 
     def __init__(self, initial_file: Optional[Path] = None, initial_capture: Optional[str] = None) -> None:
@@ -335,18 +347,20 @@ class PinguinKnipsApp(Adw.Application):
             set_language(self._config.language)
         self._initial_file = initial_file
         self._initial_capture = initial_capture
-        self._window: Optional[PinguinKnipsWindow] = None
+        self._window: Optional[PinguinShotWindow] = None
         self._overlay: Optional[AreaSelectionOverlay] = None
 
-    def _ensure_window(self) -> PinguinKnipsWindow:
+    def _ensure_window(self) -> PinguinShotWindow:
         if self._window is None:
-            self._window = PinguinKnipsWindow(self, self._config)
+            self._window = PinguinShotWindow(self, self._config)
         return self._window
 
     def do_startup(self) -> None:
         GLib.set_prgname(APP_ID)
         if GLib.get_application_name() != APP_NAME:
             GLib.set_application_name(APP_NAME)
+        # Register APP_ID before Adw.Application.do_startup queries xdg-desktop-portal Settings!
+        register_portal_app_id()
         Adw.Application.do_startup(self)
         self._load_css_and_icons()
 
@@ -365,6 +379,10 @@ class PinguinKnipsApp(Adw.Application):
         open_img_action = Gio.SimpleAction.new("open-image", None)
         open_img_action.connect("activate", lambda _a, _p: self._ensure_window().prompt_open_editor_image())
         self.add_action(open_img_action)
+
+        setup_action = Gio.SimpleAction.new("setup", None)
+        setup_action.connect("activate", lambda _a, _p: self._ensure_window().open_setup())
+        self.add_action(setup_action)
 
         lang_action = Gio.SimpleAction.new_stateful(
             "set-language",
@@ -454,7 +472,7 @@ class PinguinKnipsApp(Adw.Application):
     def run_capture(
         self,
         mode: str,
-        from_window: Optional[PinguinKnipsWindow] = None,
+        from_window: Optional[PinguinShotWindow] = None,
         active_monitor_index: Optional[int] = None,
         release_hold: bool = False,
     ) -> None:
@@ -468,7 +486,7 @@ class PinguinKnipsApp(Adw.Application):
                     t("capture.cancelled_toast") if cancelled else t("capture.failed_toast", error=msg)
                 )
             elif not cancelled:
-                self._send_notification("PinguinKnips", t("capture.failed_toast", error=msg))
+                self._send_notification("PinguinShot", t("capture.failed_toast", error=msg))
             if release_hold:
                 self.release()
 
@@ -549,7 +567,7 @@ class PinguinKnipsApp(Adw.Application):
     def _finalize_capture(
         self,
         captured_path: Path,
-        from_window: Optional[PinguinKnipsWindow],
+        from_window: Optional[PinguinShotWindow],
         release_hold: bool,
     ) -> None:
         saved_path: Optional[Path] = None
@@ -587,9 +605,9 @@ class PinguinKnipsApp(Adw.Application):
                     from_window._show_toast(t("capture.copied_toast"))
             else:
                 if saved_path is not None:
-                    self._send_notification("PinguinKnips", t("capture.saved_copied_toast", name=saved_path.name))
+                    self._send_notification("PinguinShot", t("capture.saved_copied_toast", name=saved_path.name))
                 elif self._config.copy_to_clipboard:
-                    self._send_notification("PinguinKnips", t("capture.copied_toast"))
+                    self._send_notification("PinguinShot", t("capture.copied_toast"))
 
         if release_hold:
             self.release()

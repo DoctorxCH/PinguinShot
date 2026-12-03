@@ -1,12 +1,12 @@
 [English](README.md) · **Deutsch**
 
-# PinguinKnips
+# PinguinShot
 
 **Knipsen, einfrieren, anmerken und System-Tastenkürzel zähmen — in einer modernen GTK4-App.**
 
-PinguinKnips ist ein modernes **GTK4 + Libadwaita**-Screenshot-Studio mit integriertem Cairo-Anmerkungs-Editor und System-Tastenkürzel-Manager für **Fedora Workstation (GNOME Wayland)** sowie Ubuntu, Debian und Arch Linux.
+PinguinShot ist ein modernes **GTK4 + Libadwaita**-Screenshot-Studio mit integriertem Cairo-Anmerkungs-Editor und System-Tastenkürzel-Manager für **Fedora Workstation (GNOME Wayland)** sowie Ubuntu, Debian und Arch Linux.
 
-Erstellt von **Martin Kurka ([DoctorxCH](https://github.com/DoctorxCH/PinguinKnips))** · [☕ Buy Me a Coffee](https://buymeacoffee.com/doctorxch)
+Erstellt von **Martin Kurka ([DoctorxCH](https://github.com/DoctorxCH/PinguinShot))** · [☕ Buy Me a Coffee](https://buymeacoffee.com/doctorxch)
 
 ---
 
@@ -28,20 +28,20 @@ Erstellt von **Martin Kurka ([DoctorxCH](https://github.com/DoctorxCH/PinguinKni
 
 ---
 
-## PinguinKnips herunterladen
+## PinguinShot herunterladen
 
 ### Option A: ZIP von GitHub laden (ohne `git`)
-1. Öffne [https://github.com/DoctorxCH/PinguinKnips](https://github.com/DoctorxCH/PinguinKnips).
-2. Klicke auf **Code → Download ZIP** und entpacke das Archiv (z. B. nach `~/Downloads/PinguinKnips`).
+1. Öffne [https://github.com/DoctorxCH/PinguinShot](https://github.com/DoctorxCH/PinguinShot).
+2. Klicke auf **Code → Download ZIP** und entpacke das Archiv (z. B. nach `~/Downloads/PinguinShot`).
 
 ### Option B: Per Terminal klonen
 ```bash
-git clone https://github.com/DoctorxCH/PinguinKnips.git
-cd PinguinKnips
+git clone https://github.com/DoctorxCH/PinguinShot.git
+cd PinguinShot
 ```
 
 ### Option C: Flatpak / AppStream
-[`packaging/flatpak/io.github.doctorxch.PinguinKnips.yml`](packaging/flatpak/io.github.doctorxch.PinguinKnips.yml) und [AppStream-Metadaten](data/io.github.doctorxch.PinguinKnips.metainfo.xml) liegen bereits bei.
+[`packaging/flatpak/io.github.doctorxch.PinguinShot.yml`](packaging/flatpak/io.github.doctorxch.PinguinShot.yml) und [AppStream-Metadaten](data/io.github.doctorxch.PinguinShot.metainfo.xml) liegen bereits bei.
 
 ---
 
@@ -65,31 +65,31 @@ cd PinguinKnips
 ## Installation ohne `sudo`
 
 ```bash
-cd pinguin-knips
+cd pinguin-shot
 ./install.sh
 ```
 
-Dabei wird PinguinKnips sauber im Benutzerverzeichnis installiert (`~/.local/share/pinguin-knips/app`, `~/.local/bin/pinguin-knips`, `.desktop`-Starter und SVG-Pinguin-Icon).
+Dabei wird PinguinShot sauber im Benutzerverzeichnis installiert (`~/.local/share/pinguin-shot/app`, `~/.local/bin/pinguin-shot`, `.desktop`-Starter und SVG-Pinguin-Icon).
 
-Um die globalen Screenshot-Kürzel (`Strg + Win + 2 / 3 / 4`) direkt in GNOME zu aktivieren, klicke im Tab **Tastenkürzel** auf **In GNOME übernehmen** (oder führe `pinguin-knips --sync-shortcuts` aus).
+Um die globalen Screenshot-Kürzel (`Strg + Win + 2 / 3 / 4`) direkt in GNOME zu aktivieren, klicke im Tab **Tastenkürzel** auf **In GNOME übernehmen** (oder führe `pinguin-shot --sync-shortcuts` aus).
 
 **Deinstallation:**
 ```bash
 ./uninstall.sh
 ```
-*(Deine gespeicherten Screenshots und `~/.config/pinguin-knips` bleiben erhalten.)*
+*(Deine gespeicherten Screenshots und `~/.config/pinguin-shot` bleiben erhalten.)*
 
 ---
 
 ## Projekt unterstützen
 
-Wenn dir PinguinKnips im Linux-Alltag Zeit spart, freue ich mich über einen kleinen Kaffee:
+Wenn dir PinguinShot im Linux-Alltag Zeit spart, freue ich mich über einen kleinen Kaffee:
 
-<a href="https://buymeacoffee.com/doctorxch"><img src="src/pinguin_knips/assets/buymeacoffee_qr.png" alt="Buy Me a Coffee QR-Code" width="130" /></a>
+<a href="https://buymeacoffee.com/doctorxch"><img src="src/pinguin_shot/assets/buymeacoffee_qr.png" alt="Buy Me a Coffee QR-Code" width="130" /></a>
 
 ---
 
 ## Autor & Lizenz
 
-- **Autor:** Martin Kurka ([DoctorxCH](https://github.com/DoctorxCH/PinguinKnips))
+- **Autor:** Martin Kurka ([DoctorxCH](https://github.com/DoctorxCH/PinguinShot))
 - **Lizenz:** MIT — siehe [LICENSE](LICENSE).

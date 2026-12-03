@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from pinguin_knips.capture import (
+from pinguin_shot.capture import (
     MonitorInfo,
     compute_monitor_crop_box,
     crop_for_monitor,

@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from pinguin_knips.config import AppConfig
-from pinguin_knips.shortcuts import (
+from pinguin_shot.config import AppConfig
+from pinguin_shot.shortcuts import (
     ShortcutEntry,
     annotate_conflicts,
     disable_shortcut,
@@ -31,10 +31,10 @@ class TestShortcuts(unittest.TestCase):
     def test_conflict_detection(self) -> None:
         entries = [
             ShortcutEntry(
-                id="pinguin-knips:area",
-                source="pinguin-knips",
+                id="pinguin-shot:area",
+                source="pinguin-shot",
                 category="pinguin",
-                name="PinguinKnips Area",
+                name="PinguinShot Area",
                 accelerators=["<Shift><Super>3"],
                 editable=True,
                 pinguin_mode="area",
@@ -50,7 +50,7 @@ class TestShortcuts(unittest.TestCase):
         ]
         annotate_conflicts(entries)
         self.assertIn("KDE Slot 3", entries[0].conflicts_with)
-        self.assertIn("PinguinKnips Area", entries[1].conflicts_with)
+        self.assertIn("PinguinShot Area", entries[1].conflicts_with)
 
     def test_scan_kde_hypr_sway_vscode_and_disable_enable(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -74,7 +74,7 @@ class TestShortcuts(unittest.TestCase):
             app_cfg = AppConfig(save_dir=tmp)
             found = scan_all_shortcuts(app_cfg, config_home=cfg_home, include_gnome=False)
             ids = {e.id for e in found}
-            self.assertIn("pinguin-knips:area", ids)
+            self.assertIn("pinguin-shot:area", ids)
             self.assertIn("kde:spectacle.desktop:RectangularRegion", ids)
             self.assertIn("sway:1", ids)
             self.assertIn("app:VS Code:0", ids)

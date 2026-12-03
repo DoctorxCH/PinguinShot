@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import unittest
 
-from pinguin_knips import i18n
+from pinguin_shot import i18n
 
 
 class TestI18n(unittest.TestCase):

@@ -1,4 +1,4 @@
-"""Preferences / Settings view for PinguinKnips."""
+"""Preferences / Settings view for PinguinShot."""
 
 from __future__ import annotations
 
@@ -171,6 +171,16 @@ class SettingsView(Gtk.Box):
         sync_btn.connect("clicked", self._on_sync_clicked)
         self._sync_row.add_suffix(sync_btn)
         sc_grp.add(self._sync_row)
+
+        setup_row = Adw.ActionRow(
+            title=GLib.markup_escape_text(t("setup.title")),
+            subtitle=GLib.markup_escape_text(t("setup.portal_desc")),
+        )
+        setup_btn = Gtk.Button(label=t("capture.setup_banner_btn"), valign=Gtk.Align.CENTER)
+        setup_btn.add_css_class("pill")
+        setup_btn.connect("clicked", lambda _b: self._window.open_setup() if hasattr(self._window, "open_setup") else None)
+        setup_row.add_suffix(setup_btn)
+        sc_grp.add(setup_row)
         page.add(sc_grp)
 
     def _update_cfg(self, **kwargs: object) -> None:

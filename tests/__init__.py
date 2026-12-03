@@ -1,1 +1,1 @@
-"""Unit test suite for PinguinKnips."""
+"""Unit test suite for PinguinShot."""

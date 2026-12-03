@@ -3,7 +3,7 @@ requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "pinguin-knips"
+name = "pinguin-shot"
 version = "0.1.0"
 description = "Linux screenshot, annotation editor, and system shortcut manager for Fedora/GNOME and Linux desktops (GTK4 + Libadwaita)"
 readme = "README.md"
@@ -29,15 +29,15 @@ dependencies = [
 ]
 
 [project.scripts]
-pinguin-knips = "pinguin_knips.__main__:main"
+pinguin-shot = "pinguin_shot.__main__:main"
 
 [project.urls]
-Homepage = "https://github.com/DoctorxCH/PinguinKnips"
-Issues = "https://github.com/DoctorxCH/PinguinKnips/issues"
+Homepage = "https://github.com/DoctorxCH/PinguinShot"
+Issues = "https://github.com/DoctorxCH/PinguinShot/issues"
 Donate = "https://buymeacoffee.com/doctorxch"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-pinguin_knips = ["locales/*.json", "assets/*.png"]
+pinguin_shot = ["locales/*.json", "assets/*.png"]

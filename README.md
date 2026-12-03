@@ -1,12 +1,12 @@
 **English** · [Deutsch](README.de.md)
 
-# PinguinKnips
+# PinguinShot
 
 **Snap, freeze, annotate, and tame your Linux shortcuts — in one crisp GTK4 app.**
 
-PinguinKnips is a modern **GTK4 + Libadwaita** screenshot studio, Cairo annotation editor, and system keyboard shortcut manager built for **Fedora Workstation (GNOME Wayland)** as well as Ubuntu, Debian, and Arch Linux.
+PinguinShot is a modern **GTK4 + Libadwaita** screenshot studio, Cairo annotation editor, and system keyboard shortcut manager built for **Fedora Workstation (GNOME Wayland)** as well as Ubuntu, Debian, and Arch Linux.
 
-Created by **Martin Kurka ([DoctorxCH](https://github.com/DoctorxCH/PinguinKnips))** · [☕ Buy Me a Coffee](https://buymeacoffee.com/doctorxch)
+Created by **Martin Kurka ([DoctorxCH](https://github.com/DoctorxCH/PinguinShot))** · [☕ Buy Me a Coffee](https://buymeacoffee.com/doctorxch)
 
 ---
 
@@ -28,20 +28,20 @@ Created by **Martin Kurka ([DoctorxCH](https://github.com/DoctorxCH/PinguinKnips
 
 ---
 
-## How to Get PinguinKnips
+## How to Get PinguinShot
 
 ### Option A: Download ZIP from GitHub (no `git` required)
-1. Open [https://github.com/DoctorxCH/PinguinKnips](https://github.com/DoctorxCH/PinguinKnips).
-2. Click **Code → Download ZIP** and extract it (e.g. `~/Downloads/PinguinKnips`).
+1. Open [https://github.com/DoctorxCH/PinguinShot](https://github.com/DoctorxCH/PinguinShot).
+2. Click **Code → Download ZIP** and extract it (e.g. `~/Downloads/PinguinShot`).
 
 ### Option B: Clone via Terminal
 ```bash
-git clone https://github.com/DoctorxCH/PinguinKnips.git
-cd PinguinKnips
+git clone https://github.com/DoctorxCH/PinguinShot.git
+cd PinguinShot
 ```
 
 ### Option C: Flatpak / AppStream
-[`packaging/flatpak/io.github.doctorxch.PinguinKnips.yml`](packaging/flatpak/io.github.doctorxch.PinguinKnips.yml) and [AppStream metainfo](data/io.github.doctorxch.PinguinKnips.metainfo.xml) are included.
+[`packaging/flatpak/io.github.doctorxch.PinguinShot.yml`](packaging/flatpak/io.github.doctorxch.PinguinShot.yml) and [AppStream metainfo](data/io.github.doctorxch.PinguinShot.metainfo.xml) are included.
 
 ---
 
@@ -62,34 +62,34 @@ cd PinguinKnips
 
 ---
 
-## Installing PinguinKnips (no `sudo`)
+## Installing PinguinShot (no `sudo`)
 
 ```bash
-cd pinguin-knips
+cd pinguin-shot
 ./install.sh
 ```
 
-This installs PinguinKnips into `~/.local/share/pinguin-knips/app`, `~/.local/bin/pinguin-knips`, plus the `.desktop` launcher and scalable SVG penguin icon.
+This installs PinguinShot into `~/.local/share/pinguin-shot/app`, `~/.local/bin/pinguin-shot`, plus the `.desktop` launcher and scalable SVG penguin icon.
 
-To register the default global shortcuts (`Ctrl + Win + 2`, `Ctrl + Win + 3`, `Ctrl + Win + 4`) in GNOME, click **Sync to GNOME** inside the **Shortcuts** tab (or run `pinguin-knips --sync-shortcuts`).
+To register the default global shortcuts (`Ctrl + Win + 2`, `Ctrl + Win + 3`, `Ctrl + Win + 4`) in GNOME, click **Sync to GNOME** inside the **Shortcuts** tab (or run `pinguin-shot --sync-shortcuts`).
 
 **Uninstall:**
 ```bash
 ./uninstall.sh
 ```
-*(Saved screenshots and `~/.config/pinguin-knips` remain untouched.)*
+*(Saved screenshots and `~/.config/pinguin-shot` remain untouched.)*
 
 ---
 
 ## Support the Project
 
-If PinguinKnips makes your Linux workflow smoother, consider buying me a coffee:
+If PinguinShot makes your Linux workflow smoother, consider buying me a coffee:
 
-<a href="https://buymeacoffee.com/doctorxch"><img src="src/pinguin_knips/assets/buymeacoffee_qr.png" alt="Buy Me a Coffee QR Code" width="130" /></a>
+<a href="https://buymeacoffee.com/doctorxch"><img src="src/pinguin_shot/assets/buymeacoffee_qr.png" alt="Buy Me a Coffee QR Code" width="130" /></a>
 
 ---
 
 ## Author & License
 
-- **Author:** Martin Kurka ([DoctorxCH](https://github.com/DoctorxCH/PinguinKnips))
+- **Author:** Martin Kurka ([DoctorxCH](https://github.com/DoctorxCH/PinguinShot))
 - **License:** MIT — see [LICENSE](LICENSE).

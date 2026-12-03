@@ -7,7 +7,7 @@ import unittest
 from datetime import datetime
 from pathlib import Path
 
-from pinguin_knips.config import AppConfig, build_output_path, load_config, save_config
+from pinguin_shot.config import AppConfig, build_output_path, load_config, save_config
 
 
 class TestConfig(unittest.TestCase):
@@ -50,7 +50,7 @@ class TestConfig(unittest.TestCase):
             p1.write_bytes(b"png1")
             p2 = build_output_path(cfg, now=dt)
             self.assertNotEqual(p1, p2)
-            self.assertEqual(p2.name, "PinguinKnips_2026-12-03_22-55-00_1.png")
+            self.assertEqual(p2.name, "PinguinShot_2026-12-03_22-55-00_1.png")
 
 
 if __name__ == "__main__":

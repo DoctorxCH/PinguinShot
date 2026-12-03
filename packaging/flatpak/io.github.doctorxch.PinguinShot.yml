@@ -1,8 +1,8 @@
-app-id: io.github.doctorxch.PinguinKnips
+app-id: io.github.doctorxch.PinguinShot
 runtime: org.gnome.Platform
 runtime-version: "48"
 sdk: org.gnome.Sdk
-command: pinguin-knips
+command: pinguin-shot
 
 finish-args:
   - --share=ipc
@@ -22,13 +22,13 @@ modules:
     build-commands:
       - pip3 install --verbose --exists-action=i --no-index --find-links="file://${PWD}" --prefix=${FLATPAK_DEST} Pillow
 
-  - name: pinguin-knips
+  - name: pinguin-shot
     buildsystem: simple
     build-commands:
       - pip3 install --no-build-isolation --no-deps --prefix=${FLATPAK_DEST} .
-      - install -Dm644 data/io.github.doctorxch.PinguinKnips.desktop ${FLATPAK_DEST}/share/applications/io.github.doctorxch.PinguinKnips.desktop
-      - install -Dm644 data/io.github.doctorxch.PinguinKnips.metainfo.xml ${FLATPAK_DEST}/share/metainfo/io.github.doctorxch.PinguinKnips.metainfo.xml
-      - install -Dm644 data/icons/hicolor/scalable/apps/io.github.doctorxch.PinguinKnips.svg ${FLATPAK_DEST}/share/icons/hicolor/scalable/apps/io.github.doctorxch.PinguinKnips.svg
+      - install -Dm644 data/io.github.doctorxch.PinguinShot.desktop ${FLATPAK_DEST}/share/applications/io.github.doctorxch.PinguinShot.desktop
+      - install -Dm644 data/io.github.doctorxch.PinguinShot.metainfo.xml ${FLATPAK_DEST}/share/metainfo/io.github.doctorxch.PinguinShot.metainfo.xml
+      - install -Dm644 data/icons/hicolor/scalable/apps/io.github.doctorxch.PinguinShot.svg ${FLATPAK_DEST}/share/icons/hicolor/scalable/apps/io.github.doctorxch.PinguinShot.svg
     sources:
       - type: dir
         path: ../..

@@ -13,13 +13,21 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from .. import DONATE_URL, ISSUES_URL  # noqa: E402
+from ..capture import register_portal_app_id  # noqa: E402
 from ..config import AppConfig, save_config  # noqa: E402
 from ..i18n import get_language, t  # noqa: E402
+from ..permissions import (  # noqa: E402
+    check_clipboard_and_storage,
+    check_portal_screenshot_permission,
+    check_shortcuts_readiness,
+)
 from ..shortcuts import (  # noqa: E402
     ShortcutEntry,
     disable_shortcut,
     format_accelerator_display,
     normalize_accelerator,
+    scan_all_shortcuts,
+    sync_pinguin_shortcuts_to_gnome,
 )
 from ..sysinfo import collect_system_info  # noqa: E402
 
@@ -203,9 +211,9 @@ class ShortcutCaptureDialog(Adw.Dialog):
                 if e.id != self._entry.id
                 and e.enabled
                 and not (
-                    self._entry.source == "pinguin-knips"
+                    self._entry.source == "pinguin-shot"
                     and e.source == "gnome-custom"
-                    and "pinguin-knips-" in e.custom_path
+                    and "pinguin-shot-" in e.custom_path
                 )
                 and any(normalize_accelerator(a) == norm for a in e.accelerators)
             ]
@@ -454,7 +462,7 @@ class BugReportDialog(Adw.Dialog):
         start, end = self._desc_buffer.get_bounds()
         desc = self._desc_buffer.get_text(start, end, False).strip()
 
-        title = f"[{cat}] {subj}".strip() if subj else f"[{cat}] PinguinKnips Report"
+        title = f"[{cat}] {subj}".strip() if subj else f"[{cat}] PinguinShot Report"
         parts = [f"### Category\n{cat}"]
         if desc:
             parts.append(f"### Description\n{desc}")
@@ -537,3 +545,166 @@ class SupportDialog(Adw.Dialog):
         open_btn.add_css_class("suggested-action")
         open_btn.connect("clicked", lambda _b: _open_uri(self._parent, DONATE_URL))
         vbox.append(open_btn)
+
+
+class SetupPermissionsDialog(Adw.Dialog):
+    """Guided readiness & permissions check so Wayland portal + hotkeys are set up upfront."""
+
+    def __init__(
+        self,
+        parent_window: Adw.ApplicationWindow,
+        config: AppConfig,
+        on_toast: Optional[Callable[[str], None]] = None,
+        on_changed: Optional[Callable[[], None]] = None,
+    ) -> None:
+        super().__init__(title=t("setup.title"), content_width=560, content_height=460)
+        self._parent = parent_window
+        self._config = config
+        self._on_toast = on_toast
+        self._on_changed = on_changed
+        self._rows: List[Gtk.Widget] = []
+
+        toolbar = Adw.ToolbarView()
+        toolbar.add_top_bar(Adw.HeaderBar())
+
+        scroll = Gtk.ScrolledWindow(vexpand=True, hexpand=True)
+        clamp = Adw.Clamp(maximum_size=520, margin_top=16, margin_bottom=20, margin_start=18, margin_end=18)
+        vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+
+        sub = Gtk.Label(label=t("setup.subtitle"), xalign=0, wrap=True)
+        sub.add_css_class("dim-label")
+        vbox.append(sub)
+
+        self._group = Adw.PreferencesGroup()
+        vbox.append(self._group)
+
+        recheck_btn = Gtk.Button(label=t("setup.recheck"), halign=Gtk.Align.END)
+        recheck_btn.add_css_class("pill")
+        recheck_btn.connect("clicked", lambda _b: self._populate())
+        vbox.append(recheck_btn)
+
+        clamp.set_child(vbox)
+        scroll.set_child(clamp)
+        toolbar.set_content(scroll)
+        self.set_child(toolbar)
+        self._populate()
+
+    def _populate(self) -> None:
+        for r in self._rows:
+            self._group.remove(r)
+        self._rows.clear()
+
+        portal_ok, _p_det = check_portal_screenshot_permission()
+        sc_ok, conflict_cnt, _c_names = check_shortcuts_readiness(self._config)
+        clip_ok, clip_det = check_clipboard_and_storage(self._config)
+
+        # 1. Portal screenshot permission
+        p_row = Adw.ActionRow(
+            title=GLib.markup_escape_text(t("setup.portal_title")),
+            subtitle=GLib.markup_escape_text(t("setup.portal_desc")),
+        )
+        p_badge = Gtk.Label(
+            label=t("setup.status_ok") if portal_ok else t("setup.status_pending"),
+            valign=Gtk.Align.CENTER,
+        )
+        p_badge.add_css_class("compat-pill")
+        p_badge.add_css_class("compat-ok" if portal_ok else "compat-warn")
+        p_row.add_suffix(p_badge)
+        if not portal_ok:
+            btn = Gtk.Button(label=t("setup.portal_btn"), valign=Gtk.Align.CENTER)
+            btn.add_css_class("pill")
+            btn.add_css_class("suggested-action")
+            btn.connect("clicked", self._on_request_portal)
+            p_row.add_suffix(btn)
+        self._group.add(p_row)
+        self._rows.append(p_row)
+
+        # 2. Global shortcuts + conflicts
+        sc_sub = t("setup.shortcuts_desc")
+        if conflict_cnt:
+            sc_sub = f"{sc_sub} ({conflict_cnt})"
+        s_row = Adw.ActionRow(
+            title=GLib.markup_escape_text(t("setup.shortcuts_title")),
+            subtitle=GLib.markup_escape_text(sc_sub),
+        )
+        s_badge = Gtk.Label(
+            label=t("setup.status_ok") if sc_ok else t("setup.status_pending"),
+            valign=Gtk.Align.CENTER,
+        )
+        s_badge.add_css_class("compat-pill")
+        s_badge.add_css_class("compat-ok" if sc_ok else "compat-warn")
+        s_row.add_suffix(s_badge)
+        if not sc_ok:
+            btn = Gtk.Button(label=t("setup.shortcuts_btn"), valign=Gtk.Align.CENTER)
+            btn.add_css_class("pill")
+            btn.add_css_class("suggested-action")
+            btn.connect("clicked", self._on_fix_shortcuts)
+            s_row.add_suffix(btn)
+        self._group.add(s_row)
+        self._rows.append(s_row)
+
+        # 3. Storage & clipboard
+        c_row = Adw.ActionRow(
+            title=GLib.markup_escape_text(t("setup.storage_title")),
+            subtitle=GLib.markup_escape_text(f"{t('setup.storage_desc')} ({clip_det})"),
+        )
+        c_badge = Gtk.Label(
+            label=t("setup.status_ok") if clip_ok else t("setup.status_pending"),
+            valign=Gtk.Align.CENTER,
+        )
+        c_badge.add_css_class("compat-pill")
+        c_badge.add_css_class("compat-ok" if clip_ok else "compat-warn")
+        c_row.add_suffix(c_badge)
+        self._group.add(c_row)
+        self._rows.append(c_row)
+
+    def _on_request_portal(self, btn: Gtk.Button) -> None:
+        btn.set_sensitive(False)
+        register_portal_app_id()
+        try:
+            gi.require_version("Xdp", "1.0")
+            from gi.repository import Xdp
+
+            portal = Xdp.Portal()
+
+            def _done(src, res) -> None:
+                ok = False
+                try:
+                    uri = src.take_screenshot_finish(res)
+                    ok = bool(uri)
+                except GLib.Error:
+                    ok = False
+                btn.set_sensitive(True)
+                self._populate()
+                if self._on_changed:
+                    self._on_changed()
+                if self._on_toast:
+                    self._on_toast(t("setup.portal_granted_toast" if ok else "setup.portal_failed_toast"))
+
+            portal.take_screenshot(None, Xdp.ScreenshotFlags(0), None, _done)
+        except Exception:
+            btn.set_sensitive(True)
+
+    def _on_fix_shortcuts(self, _btn: Gtk.Button) -> None:
+        pinguin_norms = {
+            normalize_accelerator(self._config.shortcut_fullscreen),
+            normalize_accelerator(self._config.shortcut_area),
+            normalize_accelerator(self._config.shortcut_window),
+        }
+        pinguin_norms.discard("")
+        for entry in scan_all_shortcuts(self._config):
+            if entry.source == "pinguin-shot":
+                continue
+            if entry.source == "gnome-custom" and "pinguin-shot-" in entry.custom_path:
+                continue
+            if entry.enabled and entry.editable and any(
+                normalize_accelerator(a) in pinguin_norms for a in entry.accelerators
+            ):
+                disable_shortcut(entry, self._config)
+        save_config(self._config)
+        sync_pinguin_shortcuts_to_gnome(self._config)
+        self._populate()
+        if self._on_changed:
+            self._on_changed()
+        if self._on_toast:
+            self._on_toast(t("shortcuts.synced_toast"))

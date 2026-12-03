@@ -22,7 +22,7 @@ def _read_os_pretty_name() -> str:
 def collect_system_info() -> str:
     """Collect non-sensitive system details for GitHub bug reports."""
     lines = [
-        f"App: PinguinKnips {__version__}",
+        f"App: PinguinShot {__version__}",
         f"OS: {_read_os_pretty_name()}",
         f"Kernel: {platform.release()}",
         f"Desktop: {os.environ.get('XDG_CURRENT_DESKTOP', 'unknown')}",
