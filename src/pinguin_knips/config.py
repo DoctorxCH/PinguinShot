@@ -11,9 +11,9 @@ from typing import Dict, Optional
 
 
 DEFAULT_SHORTCUTS: Dict[str, str] = {
-    "fullscreen": "<Shift><Super>2",
-    "area": "<Shift><Super>3",
-    "window": "<Shift><Super>4",
+    "fullscreen": "<Primary><Super>2",
+    "area": "<Primary><Super>3",
+    "window": "<Primary><Super>4",
 }
 
 
@@ -55,7 +55,8 @@ class AppConfig:
     copy_to_clipboard: bool = True
     open_editor_after_capture: bool = True
     auto_save_capture: bool = True
-    fullscreen_monitor_mode: str = "all"  # "all", "primary", or "monitor:<index>"
+    fullscreen_monitor_mode: str = "all"  # "all", "current", "primary", or "monitor:<index>"
+    window_capture_mode: str = "overlay"  # "overlay" (frozen click-frame) or "portal" (GNOME interactive)
     include_cursor: bool = False
     capture_delay_ms: int = 150
     hide_main_window: bool = True
@@ -123,6 +124,11 @@ def load_config(config_path: Optional[Path] = None) -> AppConfig:
         fullscreen_monitor_mode=str(
             raw.get("fullscreen_monitor_mode") or defaults.fullscreen_monitor_mode
         ),
+        window_capture_mode=str(
+            raw.get("window_capture_mode") or defaults.window_capture_mode
+        )
+        if str(raw.get("window_capture_mode") or "overlay") in ("overlay", "portal")
+        else "overlay",
         include_cursor=bool(raw.get("include_cursor", defaults.include_cursor)),
         capture_delay_ms=max(0, int(raw.get("capture_delay_ms", defaults.capture_delay_ms))),
         hide_main_window=bool(raw.get("hide_main_window", defaults.hide_main_window)),

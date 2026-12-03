@@ -12,9 +12,9 @@ Erstellt von **Martin Kurka ([DoctorxCH](https://github.com/DoctorxCH/PinguinKni
 
 ## Funktionen im Überblick
 
-- **Freiform-Screenshot wie unter Windows (`Umschalt + Win + 3`):** Friert den Bildschirm sofort exakt so ein, wie er ist — du ziehst direkt mit der Maus ein 4-Eck über den gewünschten Bereich.
-- **Vollbild-Screenshot mit Multi-Monitor-Wahl (`Umschalt + Win + 2`):** In den Einstellungen wählbar zwischen allen Monitoren zusammen, nur Hauptmonitor oder einem bestimmten Monitor.
-- **Aktuelles Fenster (`Umschalt + Win + 4`):** Nimmt das aktive Fenster direkt auf.
+- **Freiform-Screenshot wie unter Windows (`Strg + Win + 3`):** Friert den Bildschirm sofort exakt so ein, wie er ist — du ziehst direkt mit der Maus ein 4-Eck über den gewünschten Bereich.
+- **Vollbild-Screenshot mit Multi-Monitor-Wahl (`Strg + Win + 2`):** In den Einstellungen wählbar zwischen allen Monitoren zusammen, aktuellem Monitor (aktives Fenster), Hauptmonitor oder einem bestimmten Monitor.
+- **Aktuelles Fenster (`Strg + Win + 4`):** Nimmt das aktive Fenster direkt auf (unter GNOME Wayland per sofortigem 1-Klick-Fensterrahmen ohne das Fedora-Systemmenü).
 - **Integrierter Anmerkungs-Editor:**
   - Freihand-**Stift** & **Textmarker** mit wählbarer Farbe und Strichdicke
   - **Pfeile wie im PDF**, **Rechtecke (4-Ecke)**, **Kreise / Ellipsen**
@@ -71,7 +71,7 @@ cd pinguin-knips
 
 Dabei wird PinguinKnips sauber im Benutzerverzeichnis installiert (`~/.local/share/pinguin-knips/app`, `~/.local/bin/pinguin-knips`, `.desktop`-Starter und SVG-Pinguin-Icon).
 
-Um die globalen Screenshot-Kürzel (`Umschalt + Win + 2 / 3 / 4`) direkt in GNOME zu aktivieren, klicke im Tab **Tastenkürzel** auf **In GNOME übernehmen** (oder führe `pinguin-knips --sync-shortcuts` aus).
+Um die globalen Screenshot-Kürzel (`Strg + Win + 2 / 3 / 4`) direkt in GNOME zu aktivieren, klicke im Tab **Tastenkürzel** auf **In GNOME übernehmen** (oder führe `pinguin-knips --sync-shortcuts` aus).
 
 **Deinstallation:**
 ```bash

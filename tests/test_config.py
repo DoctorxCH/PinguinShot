@@ -16,9 +16,10 @@ class TestConfig(unittest.TestCase):
         self.assertTrue(cfg.copy_to_clipboard)
         self.assertTrue(cfg.open_editor_after_capture)
         self.assertEqual(cfg.fullscreen_monitor_mode, "all")
-        self.assertEqual(cfg.shortcut_fullscreen, "<Shift><Super>2")
-        self.assertEqual(cfg.shortcut_area, "<Shift><Super>3")
-        self.assertEqual(cfg.shortcut_window, "<Shift><Super>4")
+        self.assertEqual(cfg.window_capture_mode, "overlay")
+        self.assertEqual(cfg.shortcut_fullscreen, "<Primary><Super>2")
+        self.assertEqual(cfg.shortcut_area, "<Primary><Super>3")
+        self.assertEqual(cfg.shortcut_window, "<Primary><Super>4")
 
     def test_save_and_reload_roundtrip(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -284,7 +284,7 @@ class ShortcutsView(Gtk.Box):
                 self._on_pinguin_shortcuts_changed()
             self.rescan()
 
-        dlg = ShortcutCaptureDialog(self._window, entry, self._entries, _applied)
+        dlg = ShortcutCaptureDialog(self._window, entry, self._entries, _applied, config=self._config)
         dlg.present(self._window)
 
     def _on_disable_entry(self, entry: ShortcutEntry) -> None:

@@ -21,11 +21,14 @@ from .. import (  # noqa: E402
     __version__,
 )
 from ..capture import (  # noqa: E402
-    capture_fullscreen_raw,
-    capture_window_raw,
+    capture_fullscreen_async,
+    capture_window_portal_async,
     copy_image_to_clipboard,
     crop_for_monitor,
+    get_active_window_size,
+    get_window_monitor_index,
     save_image_file,
+    try_direct_window_capture_sync,
 )
 from ..config import AppConfig, build_output_path, load_config, save_config  # noqa: E402
 from ..i18n import (  # noqa: E402
@@ -284,12 +287,19 @@ class PinguinKnipsWindow(Adw.ApplicationWindow):
         app = self.get_application()
         if not isinstance(app, PinguinKnipsApp):
             return
+        active_monitor_idx = get_window_monitor_index(self)
         delay = max(180 if self._config.hide_main_window else 0, self._config.capture_delay_ms)
+        app.hold()
         if self._config.hide_main_window:
             self.set_visible(False)
 
         def _trigger() -> bool:
-            app.run_capture(mode, from_window=self)
+            app.run_capture(
+                mode,
+                from_window=self,
+                active_monitor_index=active_monitor_idx,
+                release_hold=True,
+            )
             return False
 
         GLib.timeout_add(delay, _trigger)
@@ -445,58 +455,94 @@ class PinguinKnipsApp(Adw.Application):
         self,
         mode: str,
         from_window: Optional[PinguinKnipsWindow] = None,
+        active_monitor_index: Optional[int] = None,
         release_hold: bool = False,
     ) -> None:
-        """Execute fullscreen, area, or active-window capture and route output."""
-        parent = from_window or self._window
-        try:
-            if mode == "fullscreen":
-                raw = capture_fullscreen_raw(self._config.include_cursor, parent_window=parent)
-                final_raw = crop_for_monitor(raw, self._config.fullscreen_monitor_mode)
+        """Execute fullscreen, area, or active-window capture asynchronously."""
+
+        def _finish_error(msg: str, cancelled: bool) -> None:
+            if from_window is not None:
+                from_window.set_visible(True)
+                from_window.present()
+                from_window._show_toast(
+                    t("capture.cancelled_toast") if cancelled else t("capture.failed_toast", error=msg)
+                )
+            elif not cancelled:
+                self._send_notification("PinguinKnips", t("capture.failed_toast", error=msg))
+            if release_hold:
+                self.release()
+
+        if mode == "fullscreen":
+            def _on_fs(raw: Path) -> None:
+                final_raw = crop_for_monitor(
+                    raw,
+                    self._config.fullscreen_monitor_mode,
+                    active_monitor_index=active_monitor_index,
+                )
+                if final_raw != raw:
+                    raw.unlink(missing_ok=True)
                 self._finalize_capture(final_raw, from_window=from_window, release_hold=release_hold)
+
+            capture_fullscreen_async(self._config.include_cursor, None, _on_fs, _finish_error)
+            return
+
+        if mode == "window":
+            direct = try_direct_window_capture_sync(self._config.include_cursor)
+            if direct is not None:
+                self._finalize_capture(direct, from_window=from_window, release_hold=release_hold)
                 return
 
-            if mode == "window":
-                raw = capture_window_raw(self._config.include_cursor, parent_window=parent)
-                self._finalize_capture(raw, from_window=from_window, release_hold=release_hold)
+            if self._config.window_capture_mode == "portal":
+                capture_window_portal_async(
+                    lambda p: self._finalize_capture(p, from_window=from_window, release_hold=release_hold),
+                    _finish_error,
+                )
                 return
 
-            if mode == "area":
-                raw = capture_fullscreen_raw(self._config.include_cursor, parent_window=parent)
-                self.hold()
+            # Default on Wayland GNOME: freeze screen silently + 1-click window-sized frame!
+            snap_size = get_active_window_size() or (960, 680)
 
+            def _on_win_bg(raw: Path) -> None:
                 def _on_selected(cropped: Path) -> None:
                     self._overlay = None
                     raw.unlink(missing_ok=True)
                     self._finalize_capture(cropped, from_window=from_window, release_hold=release_hold)
-                    self.release()
 
                 def _on_cancelled() -> None:
                     self._overlay = None
                     raw.unlink(missing_ok=True)
-                    if from_window is not None:
-                        from_window.set_visible(True)
-                        from_window.present()
-                        from_window._show_toast(t("capture.cancelled_toast"))
-                    if release_hold:
-                        self.release()
-                    self.release()
+                    _finish_error("Cancelled", True)
+
+                self._overlay = AreaSelectionOverlay(
+                    self,
+                    raw,
+                    _on_selected,
+                    _on_cancelled,
+                    snap_size=snap_size,
+                )
+                self._overlay.show()
+
+            capture_fullscreen_async(self._config.include_cursor, None, _on_win_bg, _finish_error)
+            return
+
+        if mode == "area":
+            def _on_area_bg(raw: Path) -> None:
+                def _on_selected(cropped: Path) -> None:
+                    self._overlay = None
+                    raw.unlink(missing_ok=True)
+                    self._finalize_capture(cropped, from_window=from_window, release_hold=release_hold)
+
+                def _on_cancelled() -> None:
+                    self._overlay = None
+                    raw.unlink(missing_ok=True)
+                    _finish_error("Cancelled", True)
 
                 self._overlay = AreaSelectionOverlay(self, raw, _on_selected, _on_cancelled)
                 self._overlay.show()
-                return
-        except InterruptedError:
-            if from_window is not None:
-                from_window.set_visible(True)
-                from_window.present()
-                from_window._show_toast(t("capture.cancelled_toast"))
-        except Exception as exc:
-            if from_window is not None:
-                from_window.set_visible(True)
-                from_window.present()
-                from_window._show_toast(t("capture.failed_toast", error=str(exc)))
-            else:
-                self._send_notification("PinguinKnips", t("capture.failed_toast", error=str(exc)))
+
+            capture_fullscreen_async(self._config.include_cursor, None, _on_area_bg, _finish_error)
+            return
+
         if release_hold:
             self.release()
 

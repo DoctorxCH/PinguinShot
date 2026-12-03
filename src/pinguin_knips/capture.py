@@ -1,4 +1,4 @@
-"""Cross-desktop screenshot capture and Wayland/X11 clipboard helpers."""
+"""Cross-desktop screenshot capture, active-window detection, and clipboard helpers."""
 
 from __future__ import annotations
 
@@ -7,11 +7,12 @@ import os
 import shutil
 import subprocess
 import tempfile
+import threading
 import urllib.parse
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Callable, List, Optional, Tuple
 
 from PIL import Image
 
@@ -72,6 +73,32 @@ def get_monitors_info() -> List[MonitorInfo]:
     return monitors
 
 
+def get_window_monitor_index(window) -> Optional[int]:
+    """Return the Gdk.Monitor index currently containing `window`, or None."""
+    if window is None:
+        return None
+    try:
+        import gi
+
+        gi.require_version("Gdk", "4.0")
+        from gi.repository import Gdk
+
+        display = Gdk.Display.get_default()
+        surface = window.get_surface() if hasattr(window, "get_surface") else None
+        if display is None or surface is None:
+            return None
+        target_mon = display.get_monitor_at_surface(surface)
+        if target_mon is None:
+            return None
+        model = display.get_monitors()
+        for idx in range(model.get_n_items()):
+            if model.get_item(idx) == target_mon:
+                return idx
+    except Exception:
+        pass
+    return None
+
+
 def get_session_kind() -> Tuple[str, str]:
     """Return `(session_type, desktop)` e.g. `('wayland', 'gnome')`."""
     session = os.environ.get("XDG_SESSION_TYPE", "").lower()
@@ -91,6 +118,125 @@ def get_session_kind() -> Tuple[str, str]:
     else:
         de = desktop or "generic"
     return session, de
+
+
+def get_active_window_rect() -> Optional[Tuple[int, int, int, int]]:
+    """Best-effort detection of the focused window's global `(x, y, w, h)` rect."""
+    session, de = get_session_kind()
+
+    if de == "hyprland" and shutil.which("hyprctl"):
+        try:
+            info = json.loads(subprocess.check_output(["hyprctl", "activewindow", "-j"], text=True))
+            ax, ay = info["at"]
+            aw, ah = info["size"]
+            if aw > 0 and ah > 0:
+                return (int(ax), int(ay), int(aw), int(ah))
+        except Exception:
+            pass
+
+    if de == "gnome":
+        try:
+            import gi
+
+            gi.require_version("Gio", "2.0")
+            from gi.repository import Gio
+
+            bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+            ret = bus.call_sync(
+                "org.gnome.Shell",
+                "/org/gnome/Shell/Introspect",
+                "org.gnome.Shell.Introspect",
+                "GetWindows",
+                None,
+                None,
+                Gio.DBusCallFlags.NONE,
+                800,
+                None,
+            )
+            windows = ret.unpack()[0]
+            for props in windows.values():
+                if props.get("has-focus"):
+                    x = int(props.get("x", 0))
+                    y = int(props.get("y", 0))
+                    w = int(props.get("width", 0))
+                    h = int(props.get("height", 0))
+                    if w > 0 and h > 0:
+                        return (x, y, w, h)
+        except Exception:
+            pass
+
+    if session == "x11" and shutil.which("xdotool"):
+        try:
+            out = subprocess.check_output(
+                ["xdotool", "getactivewindow", "getwindowgeometry", "--shell"],
+                text=True,
+                stderr=subprocess.DEVNULL,
+            )
+            vals = {}
+            for line in out.splitlines():
+                if "=" in line:
+                    k, v = line.split("=", 1)
+                    vals[k.strip()] = int(v.strip())
+            if vals.get("WIDTH", 0) > 0 and vals.get("HEIGHT", 0) > 0:
+                return (vals["X"], vals["Y"], vals["WIDTH"], vals["HEIGHT"])
+        except Exception:
+            pass
+
+    return None
+
+
+def get_active_window_size() -> Optional[Tuple[int, int]]:
+    """Detect the focused window's `(width, height)` in logical pixels via AT-SPI or rect."""
+    rect = get_active_window_rect()
+    if rect is not None:
+        return (rect[2], rect[3])
+
+    try:
+        import gi
+
+        gi.require_version("Atspi", "2.0")
+        from gi.repository import Atspi
+
+        desktop = Atspi.get_desktop(0)
+        for i in range(desktop.get_child_count()):
+            app = desktop.get_child_at_index(i)
+            if not app:
+                continue
+            for j in range(app.get_child_count()):
+                win = app.get_child_at_index(j)
+                if not win:
+                    continue
+                states = win.get_state_set()
+                if states and states.contains(Atspi.StateType.ACTIVE):
+                    comp = win.get_component_iface()
+                    if comp:
+                        ext = comp.get_extents(Atspi.CoordType.SCREEN)
+                        if ext.width > 20 and ext.height > 20:
+                            return (int(ext.width), int(ext.height))
+    except Exception:
+        pass
+    return None
+
+
+def detect_current_monitor_index(monitors: List[MonitorInfo]) -> Optional[int]:
+    """Best-effort monitor index where the currently focused window lives."""
+    if not monitors:
+        return None
+    rect = get_active_window_rect()
+    if rect is not None:
+        cx = rect[0] + rect[2] // 2
+        cy = rect[1] + rect[3] // 2
+        for m in monitors:
+            if m.x <= cx < m.x + m.width and m.y <= cy < m.y + m.height:
+                return m.index
+
+    size = get_active_window_size()
+    if size is not None:
+        w, _h = size
+        matches = [m.index for m in monitors if abs(m.width - w) <= 16]
+        if len(matches) == 1:
+            return matches[0]
+    return 0
 
 
 def _register_portal_app_id() -> None:
@@ -124,59 +270,58 @@ def _uri_to_path(uri: str) -> Path:
     return Path(urllib.parse.unquote(parsed.path))
 
 
-def _capture_via_libportal(interactive: bool = False, parent_window=None) -> Optional[Path]:
-    """Take screenshot via libportal (`Xdp.Portal`), returning temporary PNG path or None."""
+def _safe_xdp_parent(parent_window):
+    """Return Xdp.Parent only if `parent_window` is visible, mapped, and has a valid surface."""
+    if parent_window is None:
+        return None
+    try:
+        if not parent_window.get_visible() or not parent_window.get_mapped():
+            return None
+        if parent_window.get_surface() is None:
+            return None
+        import gi
+
+        gi.require_version("XdpGtk4", "1.0")
+        from gi.repository import XdpGtk4
+
+        return XdpGtk4.parent_new_gtk(parent_window)
+    except Exception:
+        return None
+
+
+def _take_portal_screenshot_async(
+    interactive: bool,
+    parent_window,
+    on_done: Callable[[Optional[Path], Optional[str]], None],
+) -> bool:
+    """Trigger `Xdp.Portal.take_screenshot` asynchronously on the running GLib main loop."""
     try:
         import gi
 
         gi.require_version("Xdp", "1.0")
         from gi.repository import GLib, Xdp
     except Exception:
-        return None
+        return False
 
     _register_portal_app_id()
     portal = Xdp.Portal()
-    xdp_parent = None
-    if parent_window is not None:
-        try:
-            gi.require_version("XdpGtk4", "1.0")
-            from gi.repository import XdpGtk4
-
-            xdp_parent = XdpGtk4.parent_new_gtk(parent_window)
-        except Exception:
-            xdp_parent = None
-
+    xdp_parent = _safe_xdp_parent(parent_window)
     flags = Xdp.ScreenshotFlags.INTERACTIVE if interactive else Xdp.ScreenshotFlags(0)
-    result_holder: dict = {"path": None, "error": None}
-    loop = GLib.MainLoop()
 
-    def _on_done(src, res):
+    def _finished(src, res):
         try:
             uri = src.take_screenshot_finish(res)
             if uri:
                 p = _uri_to_path(uri)
                 if p.is_file():
-                    result_holder["path"] = p
+                    on_done(p, None)
+                    return
+            on_done(None, "No screenshot file returned")
         except GLib.Error as err:
-            result_holder["error"] = str(err)
-        finally:
-            loop.quit()
+            on_done(None, str(err))
 
-    def _on_timeout():
-        result_holder["error"] = "Portal screenshot timed out"
-        loop.quit()
-        return False
-
-    timeout_id = GLib.timeout_add_seconds(30 if interactive else 12, _on_timeout)
-    portal.take_screenshot(xdp_parent, flags, None, _on_done)
-    loop.run()
-    GLib.source_remove(timeout_id)
-
-    if result_holder["path"] is not None:
-        return result_holder["path"]
-    if result_holder["error"] and "cancelled" in result_holder["error"].lower():
-        raise InterruptedError("Screenshot cancelled")
-    return None
+    portal.take_screenshot(xdp_parent, flags, None, _finished)
+    return True
 
 
 def _capture_via_dbus_portal(interactive: bool = False) -> Optional[Path]:
@@ -256,34 +401,23 @@ def _make_temp_png() -> Path:
     return Path(path)
 
 
-def capture_fullscreen_raw(include_cursor: bool = False, parent_window=None) -> Path:
-    """Capture the entire virtual desktop (all monitors) into a temporary PNG file."""
+def _try_direct_fullscreen_sync(include_cursor: bool) -> Optional[Path]:
     session, de = get_session_kind()
 
-    # 1. wlroots native (Sway / Hyprland) if grim exists
     if session == "wayland" and de in ("sway", "hyprland") and shutil.which("grim"):
         out = _make_temp_png()
-        cmd = ["grim"]
-        if include_cursor:
-            cmd.append("-c")
-        cmd.append(str(out))
-        res = subprocess.run(cmd, capture_output=True)
-        if res.returncode == 0 and out.is_file() and out.stat().st_size > 0:
+        cmd = ["grim"] + (["-c"] if include_cursor else []) + [str(out)]
+        if subprocess.run(cmd, capture_output=True).returncode == 0 and out.is_file() and out.stat().st_size > 0:
             return out
         out.unlink(missing_ok=True)
 
-    # 2. KDE Spectacle non-interactive fullscreen
     if de == "kde" and shutil.which("spectacle"):
         out = _make_temp_png()
-        cmd = ["spectacle", "-f", "-b", "-n", "-o", str(out)]
-        if include_cursor:
-            cmd.append("-p")
-        res = subprocess.run(cmd, capture_output=True)
-        if res.returncode == 0 and out.is_file() and out.stat().st_size > 0:
+        cmd = ["spectacle", "-f", "-b", "-n", "-o", str(out)] + (["-p"] if include_cursor else [])
+        if subprocess.run(cmd, capture_output=True).returncode == 0 and out.is_file() and out.stat().st_size > 0:
             return out
         out.unlink(missing_ok=True)
 
-    # 3. GNOME Shell D-Bus (works if permitted / older GNOME)
     if de == "gnome":
         try:
             import gi
@@ -301,7 +435,7 @@ def capture_fullscreen_raw(include_cursor: bool = False, parent_window=None) -> 
                 GLib.Variant("(bbs)", (include_cursor, False, str(out))),
                 None,
                 Gio.DBusCallFlags.NONE,
-                5000,
+                3000,
                 None,
             )
             ok, used = ret.unpack()
@@ -310,17 +444,10 @@ def capture_fullscreen_raw(include_cursor: bool = False, parent_window=None) -> 
             out.unlink(missing_ok=True)
         except Exception:
             pass
+    return None
 
-    # 4. XDG Desktop Portal (Primary Fedora / GNOME Wayland path)
-    portal_path = _capture_via_libportal(interactive=False, parent_window=parent_window)
-    if portal_path is not None:
-        return portal_path
 
-    dbus_path = _capture_via_dbus_portal(interactive=False)
-    if dbus_path is not None:
-        return dbus_path
-
-    # 5. CLI fallbacks (gnome-screenshot, grim, scrot, maim, ImageMagick import)
+def _try_cli_fullscreen_fallback() -> Optional[Path]:
     for cmd_builder in (
         lambda p: ["gnome-screenshot", "-f", str(p)] if shutil.which("gnome-screenshot") else None,
         lambda p: ["grim", str(p)] if shutil.which("grim") else None,
@@ -335,38 +462,81 @@ def capture_fullscreen_raw(include_cursor: bool = False, parent_window=None) -> 
             if res.returncode == 0 and out.is_file() and out.stat().st_size > 0:
                 return out
         out.unlink(missing_ok=True)
+    return None
 
-    raise RuntimeError("No working screenshot backend found (portal/grim/spectacle/scrot).")
+
+def capture_fullscreen_async(
+    include_cursor: bool,
+    parent_window,
+    on_success: Callable[[Path], None],
+    on_error: Callable[[str, bool], None],
+) -> None:
+    """Non-blocking fullscreen capture safe for running GTK4 GUI loops."""
+    direct = _try_direct_fullscreen_sync(include_cursor)
+    if direct is not None:
+        on_success(direct)
+        return
+
+    def _portal_cb(path: Optional[Path], err: Optional[str]) -> None:
+        if path is not None:
+            on_success(path)
+            return
+        if err and "cancel" in err.lower():
+            on_error(err, True)
+            return
+        fallback = _try_cli_fullscreen_fallback()
+        if fallback is not None:
+            on_success(fallback)
+        else:
+            on_error(err or "Screenshot failed", False)
+
+    # Always pass parent_window=None when window may be hidden/unmapped during capture
+    if _take_portal_screenshot_async(False, None, _portal_cb):
+        return
+
+    def _worker() -> None:
+        try:
+            from gi.repository import GLib
+
+            p = _capture_via_dbus_portal(interactive=False) or _try_cli_fullscreen_fallback()
+            if p is not None:
+                GLib.idle_add(lambda: (on_success(p), False)[1])
+            else:
+                GLib.idle_add(lambda: (on_error("No working screenshot backend found", False), False)[1])
+        except InterruptedError as exc:
+            from gi.repository import GLib
+
+            msg = str(exc)
+            GLib.idle_add(lambda: (on_error(msg, True), False)[1])
+        except Exception as exc:
+            from gi.repository import GLib
+
+            msg = str(exc)
+            GLib.idle_add(lambda: (on_error(msg, False), False)[1])
+
+    threading.Thread(target=_worker, daemon=True).start()
 
 
-def capture_window_raw(include_cursor: bool = False, parent_window=None) -> Path:
-    """Capture the active window (or native portal interactive window picker on GNOME Wayland)."""
+def try_direct_window_capture_sync(include_cursor: bool = False) -> Optional[Path]:
+    """Attempt immediate active-window capture without showing a system picker."""
     session, de = get_session_kind()
 
-    # 1. KDE Spectacle active window
     if de == "kde" and shutil.which("spectacle"):
         out = _make_temp_png()
-        res = subprocess.run(["spectacle", "-a", "-b", "-n", "-o", str(out)], capture_output=True)
-        if res.returncode == 0 and out.is_file() and out.stat().st_size > 0:
-            return out
+        if subprocess.run(["spectacle", "-a", "-b", "-n", "-o", str(out)], capture_output=True).returncode == 0:
+            if out.is_file() and out.stat().st_size > 0:
+                return out
         out.unlink(missing_ok=True)
 
-    # 2. Hyprland active window via hyprctl + grim
     if de == "hyprland" and shutil.which("hyprctl") and shutil.which("grim"):
-        try:
-            info = json.loads(subprocess.check_output(["hyprctl", "activewindow", "-j"], text=True))
-            ax, ay = info["at"]
-            aw, ah = info["size"]
-            if aw > 0 and ah > 0:
-                out = _make_temp_png()
-                res = subprocess.run(["grim", "-g", f"{ax},{ay} {aw}x{ah}", str(out)], capture_output=True)
-                if res.returncode == 0 and out.is_file() and out.stat().st_size > 0:
+        rect = get_active_window_rect()
+        if rect is not None:
+            out = _make_temp_png()
+            if subprocess.run(["grim", "-g", f"{rect[0]},{rect[1]} {rect[2]}x{rect[3]}", str(out)], capture_output=True).returncode == 0:
+                if out.is_file() and out.stat().st_size > 0:
                     return out
-                out.unlink(missing_ok=True)
-        except Exception:
-            pass
+            out.unlink(missing_ok=True)
 
-    # 3. GNOME Shell D-Bus ScreenshotWindow (if permitted)
     if de == "gnome":
         try:
             import gi
@@ -384,7 +554,7 @@ def capture_window_raw(include_cursor: bool = False, parent_window=None) -> Path
                 GLib.Variant("(bbbs)", (True, include_cursor, False, str(out))),
                 None,
                 Gio.DBusCallFlags.NONE,
-                5000,
+                3000,
                 None,
             )
             ok, used = ret.unpack()
@@ -394,13 +564,12 @@ def capture_window_raw(include_cursor: bool = False, parent_window=None) -> Path
         except Exception:
             pass
 
-    # 4. X11 active window via scrot -u / maim -i / xprop
     if session == "x11":
         if shutil.which("scrot"):
             out = _make_temp_png()
-            res = subprocess.run(["scrot", "-u", str(out)], capture_output=True)
-            if res.returncode == 0 and out.is_file() and out.stat().st_size > 0:
-                return out
+            if subprocess.run(["scrot", "-u", str(out)], capture_output=True).returncode == 0 and out.is_file():
+                if out.stat().st_size > 0:
+                    return out
             out.unlink(missing_ok=True)
         if shutil.which("xprop") and shutil.which("import"):
             try:
@@ -408,36 +577,51 @@ def capture_window_raw(include_cursor: bool = False, parent_window=None) -> Path
                 win_id = prop.strip().split()[-1]
                 if win_id.startswith("0x") and win_id != "0x0":
                     out = _make_temp_png()
-                    res = subprocess.run(["import", "-window", win_id, str(out)], capture_output=True)
-                    if res.returncode == 0 and out.is_file() and out.stat().st_size > 0:
-                        return out
+                    if subprocess.run(["import", "-window", win_id, str(out)], capture_output=True).returncode == 0:
+                        if out.is_file() and out.stat().st_size > 0:
+                            return out
                     out.unlink(missing_ok=True)
             except Exception:
                 pass
 
-    # 5. Wayland interactive portal (GNOME native window/area picker)
-    portal_path = _capture_via_libportal(interactive=True, parent_window=parent_window)
-    if portal_path is not None:
-        return portal_path
+    return None
 
-    dbus_path = _capture_via_dbus_portal(interactive=True)
-    if dbus_path is not None:
-        return dbus_path
 
-    raise RuntimeError("Active window capture failed.")
+def capture_window_portal_async(
+    on_success: Callable[[Path], None],
+    on_error: Callable[[str, bool], None],
+) -> None:
+    """Open GNOME's interactive portal screenshot picker asynchronously."""
+
+    def _portal_cb(path: Optional[Path], err: Optional[str]) -> None:
+        if path is not None:
+            on_success(path)
+        else:
+            cancelled = bool(err and "cancel" in err.lower())
+            on_error(err or "Window capture cancelled", cancelled)
+
+    if not _take_portal_screenshot_async(True, None, _portal_cb):
+        on_error("Interactive portal unavailable", False)
 
 
 def compute_monitor_crop_box(
     image_size: Tuple[int, int],
     monitor_mode: str,
     monitors: List[MonitorInfo],
+    active_monitor_index: Optional[int] = None,
 ) -> Optional[Tuple[int, int, int, int]]:
     """Compute `(left, top, right, bottom)` in image pixels for a monitor mode."""
     if not monitors or monitor_mode == "all":
         return None
 
     target: Optional[MonitorInfo] = None
-    if monitor_mode == "primary":
+    if monitor_mode == "current":
+        idx = active_monitor_index if active_monitor_index is not None else detect_current_monitor_index(monitors)
+        if idx is not None:
+            target = next((m for m in monitors if m.index == idx), monitors[0])
+        else:
+            target = next((m for m in monitors if m.is_primary), monitors[0])
+    elif monitor_mode == "primary":
         target = next((m for m in monitors if m.is_primary), monitors[0])
     elif monitor_mode.startswith("monitor:"):
         ident = monitor_mode.split(":", 1)[1]
@@ -468,11 +652,21 @@ def compute_monitor_crop_box(
     return (left, top, right, bottom)
 
 
-def crop_for_monitor(image_path: Path, monitor_mode: str, monitors: Optional[List[MonitorInfo]] = None) -> Path:
+def crop_for_monitor(
+    image_path: Path,
+    monitor_mode: str,
+    monitors: Optional[List[MonitorInfo]] = None,
+    active_monitor_index: Optional[int] = None,
+) -> Path:
     """Crop full virtual desktop image to the configured monitor if requested."""
     mons = monitors if monitors is not None else get_monitors_info()
     with Image.open(image_path) as img:
-        box = compute_monitor_crop_box(img.size, monitor_mode, mons)
+        box = compute_monitor_crop_box(
+            img.size,
+            monitor_mode,
+            mons,
+            active_monitor_index=active_monitor_index,
+        )
         if box is None:
             return image_path
         cropped = img.crop(box)
@@ -512,7 +706,6 @@ def copy_image_to_clipboard(image_path: Path, persist_cli: bool = True) -> bool:
     if not image_path.is_file():
         return False
 
-    # Ensure PNG bytes for clipboard compatibility
     with Image.open(image_path) as img:
         tmp_png: Optional[Path] = None
         if image_path.suffix.lower() != ".png":
@@ -538,7 +731,6 @@ def copy_image_to_clipboard(image_path: Path, persist_cli: bool = True) -> bool:
     except Exception:
         pass
 
-    # Persist clipboard on Wayland via wl-copy (forking server stays alive if app exits)
     if persist_cli:
         session, _ = get_session_kind()
         if session == "wayland" and shutil.which("wl-copy"):

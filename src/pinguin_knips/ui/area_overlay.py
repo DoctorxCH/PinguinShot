@@ -1,4 +1,4 @@
-"""Frozen-screen multi-monitor region selection overlay (Windows Snipping Tool style)."""
+"""Frozen-screen multi-monitor region and window-click selection overlay."""
 
 from __future__ import annotations
 
@@ -14,24 +14,28 @@ gi.require_version("Gdk", "4.0")
 from gi.repository import Gdk, GLib, Gtk  # noqa: E402
 
 from ..annotations import load_cairo_surface  # noqa: E402
-from ..capture import MonitorInfo, crop_region, get_monitors_info  # noqa: E402
+from ..capture import crop_region, get_monitors_info  # noqa: E402
 from ..i18n import t  # noqa: E402
 
 
 class _MonitorOverlayWindow(Gtk.Window):
-    """Fullscreen borderless overlay displaying a frozen monitor slice for rectangle dragging."""
+    """Fullscreen borderless overlay displaying a frozen monitor slice for drag or window click."""
 
     def __init__(
         self,
         app: Gtk.Application,
         surface: cairo.ImageSurface,
-        crop_rect: Tuple[int, int, int, int],  # (sx, sy, sw, sh) in full image pixels
+        crop_rect: Tuple[int, int, int, int],
+        snap_size: Optional[Tuple[int, int]],
+        hint_text: str,
         on_done: Callable[[int, int, int, int], None],
         on_cancel: Callable[[], None],
     ) -> None:
         super().__init__(application=app, decorated=False)
         self._surface = surface
         self._sx, self._sy, self._sw, self._sh = crop_rect
+        self._snap_size = snap_size
+        self._hint_text = hint_text
         self._on_done = on_done
         self._on_cancel = on_cancel
 
@@ -40,12 +44,21 @@ class _MonitorOverlayWindow(Gtk.Window):
         self._start_y = 0.0
         self._curr_x = 0.0
         self._curr_y = 0.0
+        self._hover_x = -1.0
+        self._hover_y = -1.0
 
-        self.set_cursor(Gdk.Cursor.new_from_name("crosshair"))
+        cursor = Gdk.Cursor.new_from_name("crosshair")
+        if cursor is not None:
+            self.set_cursor(cursor)
 
         self._area = Gtk.DrawingArea(hexpand=True, vexpand=True)
         self._area.set_draw_func(self._on_draw)
         self.set_child(self._area)
+
+        motion = Gtk.EventControllerMotion()
+        motion.connect("motion", self._on_motion)
+        motion.connect("leave", self._on_leave)
+        self._area.add_controller(motion)
 
         drag = Gtk.GestureDrag()
         drag.set_button(1)
@@ -69,12 +82,35 @@ class _MonitorOverlayWindow(Gtk.Window):
             return True
         return False
 
+    def _on_motion(self, _ctrl: Gtk.EventControllerMotion, x: float, y: float) -> None:
+        self._hover_x = x
+        self._hover_y = y
+        if self._snap_size is not None and not self._dragging:
+            self._area.queue_draw()
+
+    def _on_leave(self, _ctrl: Gtk.EventControllerMotion) -> None:
+        self._hover_x = -1.0
+        self._hover_y = -1.0
+        if self._snap_size is not None and not self._dragging:
+            self._area.queue_draw()
+
+    def _snap_rect_widget(self, width: int, height: int) -> Optional[Tuple[float, float, float, float]]:
+        if self._snap_size is None or self._hover_x < 0 or self._hover_y < 0:
+            return None
+        snap_w = min(float(width), max(40.0, float(self._snap_size[0])))
+        snap_h = min(float(height), max(40.0, float(self._snap_size[1])))
+        rx = max(0.0, min(float(width) - snap_w, self._hover_x - snap_w / 2.0))
+        ry = max(0.0, min(float(height) - snap_h, self._hover_y - snap_h / 2.0))
+        return (rx, ry, snap_w, snap_h)
+
     def _on_drag_begin(self, _gesture: Gtk.GestureDrag, x: float, y: float) -> None:
         self._dragging = True
         self._start_x = x
         self._start_y = y
         self._curr_x = x
         self._curr_y = y
+        self._hover_x = x
+        self._hover_y = y
         self._area.queue_draw()
 
     def _on_drag_update(self, _gesture: Gtk.GestureDrag, offset_x: float, offset_y: float) -> None:
@@ -100,8 +136,12 @@ class _MonitorOverlayWindow(Gtk.Window):
         sel_w = lx2 - lx1
         sel_h = ly2 - ly1
         if sel_w < 6 or sel_h < 6:
-            self._area.queue_draw()
-            return
+            snap = self._snap_rect_widget(widget_w, widget_h)
+            if snap is not None:
+                lx1, ly1, sel_w, sel_h = snap
+            else:
+                self._area.queue_draw()
+                return
 
         scale_x = self._sw / widget_w
         scale_y = self._sh / widget_h
@@ -115,49 +155,50 @@ class _MonitorOverlayWindow(Gtk.Window):
         if width <= 0 or height <= 0:
             return
 
-        # Draw frozen desktop slice scaled smoothly to this monitor
         ctx.save()
         ctx.scale(width / max(1, self._sw), height / max(1, self._sh))
         ctx.set_source_surface(self._surface, -self._sx, -self._sy)
         ctx.paint()
         ctx.restore()
 
-        # Dimmed scrim across entire frozen monitor
         ctx.save()
         ctx.set_source_rgba(0.03, 0.05, 0.09, 0.44)
         ctx.rectangle(0, 0, width, height)
         ctx.fill()
         ctx.restore()
 
-        # Subtle instruction pill at top center
-        hint = t("overlay.hint")
         ctx.save()
         ctx.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
         ctx.set_font_size(13)
-        ext = ctx.text_extents(hint)
+        ext = ctx.text_extents(self._hint_text)
         pw = ext.width + 28
         ph = 30
         px = (width - pw) / 2.0
         py = 18.0
-        ctx.set_source_rgba(0.07, 0.09, 0.14, 0.82)
+        ctx.set_source_rgba(0.07, 0.09, 0.14, 0.84)
         _rounded_pill(ctx, px, py, pw, ph, 15.0)
         ctx.fill()
         ctx.set_source_rgba(0.95, 0.97, 1.0, 0.96)
         ctx.move_to(px + 14, py + 20)
-        ctx.show_text(hint)
+        ctx.show_text(self._hint_text)
         ctx.restore()
 
-        if not self._dragging:
+        rect_to_draw: Optional[Tuple[float, float, float, float]] = None
+        if self._dragging:
+            rx = max(0.0, min(self._start_x, self._curr_x))
+            ry = max(0.0, min(self._start_y, self._curr_y))
+            rw = min(float(width), max(self._start_x, self._curr_x)) - rx
+            rh = min(float(height), max(self._start_y, self._curr_y)) - ry
+            if rw >= 2 and rh >= 2:
+                rect_to_draw = (rx, ry, rw, rh)
+        elif self._snap_size is not None:
+            rect_to_draw = self._snap_rect_widget(width, height)
+
+        if rect_to_draw is None:
             return
 
-        rx = max(0.0, min(self._start_x, self._curr_x))
-        ry = max(0.0, min(self._start_y, self._curr_y))
-        rw = min(float(width), max(self._start_x, self._curr_x)) - rx
-        rh = min(float(height), max(self._start_y, self._curr_y)) - ry
-        if rw < 2 or rh < 2:
-            return
+        rx, ry, rw, rh = rect_to_draw
 
-        # Redraw bright un-dimmed frozen image inside selected rectangle
         ctx.save()
         ctx.rectangle(rx, ry, rw, rh)
         ctx.clip()
@@ -166,10 +207,9 @@ class _MonitorOverlayWindow(Gtk.Window):
         ctx.paint()
         ctx.restore()
 
-        # Crisp border + corner handles
         ctx.save()
         ctx.set_source_rgba(0.21, 0.52, 0.89, 1.0)
-        ctx.set_line_width(2.0)
+        ctx.set_line_width(2.2)
         ctx.rectangle(rx, ry, rw, rh)
         ctx.stroke()
 
@@ -183,7 +223,6 @@ class _MonitorOverlayWindow(Gtk.Window):
             ctx.stroke()
             ctx.set_source_rgba(1.0, 1.0, 1.0, 1.0)
 
-        # Live pixel dimensions badge
         pix_w = max(1, int(round(rw * self._sw / max(1, width))))
         pix_h = max(1, int(round(rh * self._sh / max(1, height))))
         dim_label = f"{pix_w} × {pix_h} px"
@@ -216,7 +255,7 @@ def _rounded_pill(ctx: cairo.Context, x: float, y: float, w: float, h: float, r:
 
 
 class AreaSelectionOverlay:
-    """Manages one fullscreen frozen overlay per monitor for interactive cropping."""
+    """Manages one fullscreen frozen overlay per monitor for interactive cropping or window click."""
 
     def __init__(
         self,
@@ -224,11 +263,13 @@ class AreaSelectionOverlay:
         full_image_path: Path,
         on_selected: Callable[[Path], None],
         on_cancelled: Callable[[], None],
+        snap_size: Optional[Tuple[int, int]] = None,
     ) -> None:
         self._app = app
         self._full_image_path = full_image_path
         self._on_selected = on_selected
         self._on_cancelled = on_cancelled
+        self._snap_size = snap_size
         self._windows: List[_MonitorOverlayWindow] = []
         self._finished = False
 
@@ -236,6 +277,7 @@ class AreaSelectionOverlay:
         surface = load_cairo_surface(self._full_image_path)
         img_w = surface.get_width()
         img_h = surface.get_height()
+        hint_text = t("overlay.window_hint" if self._snap_size is not None else "overlay.hint")
 
         display = Gdk.Display.get_default()
         monitors = get_monitors_info()
@@ -252,14 +294,16 @@ class AreaSelectionOverlay:
             sy_scale = img_h / total_h
 
             for idx, mon in enumerate(monitors):
-                rx = max(0, int(round((mon.x - min_x) * sx_scale)))
-                ry = max(0, int(round((mon.y - min_y) * sy_scale)))
+                rx = max(0, min(img_w - 1, int(round((mon.x - min_x) * sx_scale))))
+                ry = max(0, min(img_h - 1, int(round((mon.y - min_y) * sy_scale))))
                 rw = max(1, min(img_w - rx, int(round(mon.width * sx_scale))))
                 rh = max(1, min(img_h - ry, int(round(mon.height * sy_scale))))
                 win = _MonitorOverlayWindow(
                     self._app,
                     surface,
                     (rx, ry, rw, rh),
+                    self._snap_size,
+                    hint_text,
                     self._handle_done,
                     self._handle_cancel,
                 )
@@ -274,6 +318,8 @@ class AreaSelectionOverlay:
                 self._app,
                 surface,
                 (0, 0, img_w, img_h),
+                self._snap_size,
+                hint_text,
                 self._handle_done,
                 self._handle_cancel,
             )
@@ -302,7 +348,6 @@ class AreaSelectionOverlay:
             self._on_selected(cropped)
             return False
 
-        # Slight idle yield lets Wayland compositor unmap overlay cleanly before presenting editor
         GLib.idle_add(_finish)
 
     def _handle_cancel(self) -> None:

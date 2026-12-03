@@ -13,9 +13,11 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from .. import DONATE_URL, ISSUES_URL  # noqa: E402
+from ..config import AppConfig, save_config  # noqa: E402
 from ..i18n import get_language, t  # noqa: E402
 from ..shortcuts import (  # noqa: E402
     ShortcutEntry,
+    disable_shortcut,
     format_accelerator_display,
     normalize_accelerator,
 )
@@ -67,6 +69,8 @@ def key_event_to_accelerator(
         | Gdk.ModifierType.ALT_MASK
         | Gdk.ModifierType.SUPER_MASK
     )
+    if state & Gdk.ModifierType.META_MASK:
+        relevant_mods |= Gdk.ModifierType.SUPER_MASK
 
     # Resolve unshifted base keyval on layout level 0 so Shift+Super+2 gives '2' instead of '"' or '@'
     base_keyval = keyval
@@ -95,16 +99,19 @@ class ShortcutCaptureDialog(Adw.Dialog):
         entry: ShortcutEntry,
         all_entries: List[ShortcutEntry],
         on_applied: Callable[[Optional[str]], None],
+        config: Optional[AppConfig] = None,
     ) -> None:
         super().__init__(
             title=t("shortcuts.capture_title"),
             content_width=460,
-            content_height=340,
+            content_height=370,
         )
         self._parent = parent_window
         self._entry = entry
         self._all_entries = all_entries
         self._on_applied = on_applied
+        self._config = config
+        self._conflict_entries: List[ShortcutEntry] = []
         self._captured: Optional[str] = entry.accelerators[0] if entry.accelerators else None
 
         toolbar = Adw.ToolbarView()
@@ -146,6 +153,15 @@ class ShortcutCaptureDialog(Adw.Dialog):
         self._conflict_label.set_visible(False)
         box.append(self._conflict_label)
 
+        self._resolve_btn = Gtk.Button(
+            label=t("shortcuts.capture_disable_conflicts"),
+            halign=Gtk.Align.CENTER,
+        )
+        self._resolve_btn.add_css_class("pill")
+        self._resolve_btn.set_visible(False)
+        self._resolve_btn.connect("clicked", self._on_disable_conflicts)
+        box.append(self._resolve_btn)
+
         btn_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10, halign=Gtk.Align.CENTER)
         clear_btn = Gtk.Button(label=t("shortcuts.capture_clear"))
         clear_btn.add_css_class("pill")
@@ -177,26 +193,46 @@ class ShortcutCaptureDialog(Adw.Dialog):
 
     def _refresh_preview(self) -> None:
         lang = get_language()
+        self._conflict_entries = []
         if self._captured:
             self._key_label.set_text(format_accelerator_display(self._captured, lang))
             norm = normalize_accelerator(self._captured)
-            conflicts = [
-                e.name
+            self._conflict_entries = [
+                e
                 for e in self._all_entries
                 if e.id != self._entry.id
                 and e.enabled
+                and not (
+                    self._entry.source == "pinguin-knips"
+                    and e.source == "gnome-custom"
+                    and "pinguin-knips-" in e.custom_path
+                )
                 and any(normalize_accelerator(a) == norm for a in e.accelerators)
             ]
-            if conflicts:
+            if self._conflict_entries:
+                names = [e.name for e in self._conflict_entries[:3]]
                 self._conflict_label.set_text(
-                    t("shortcuts.capture_conflict_warn", names=", ".join(conflicts[:3]))
+                    t("shortcuts.capture_conflict_warn", names=", ".join(names))
                 )
                 self._conflict_label.set_visible(True)
+                has_editable = any(e.editable for e in self._conflict_entries) and self._config is not None
+                self._resolve_btn.set_visible(has_editable)
             else:
                 self._conflict_label.set_visible(False)
+                self._resolve_btn.set_visible(False)
         else:
             self._key_label.set_text(t("shortcuts.capture_waiting"))
             self._conflict_label.set_visible(False)
+            self._resolve_btn.set_visible(False)
+
+    def _on_disable_conflicts(self, _btn: Gtk.Button) -> None:
+        if self._config is None:
+            return
+        for c in list(self._conflict_entries):
+            if c.editable:
+                disable_shortcut(c, self._config)
+        save_config(self._config)
+        self._refresh_preview()
 
     def _on_key_pressed(
         self,

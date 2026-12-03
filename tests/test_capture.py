@@ -24,6 +24,7 @@ class TestCapture(unittest.TestCase):
         ]
         self.assertIsNone(compute_monitor_crop_box((3840, 1080), "all", mons))
         self.assertEqual(compute_monitor_crop_box((3840, 1080), "primary", mons), (0, 0, 1920, 1080))
+        self.assertEqual(compute_monitor_crop_box((3840, 1080), "current", mons, active_monitor_index=1), (1920, 0, 3840, 1080))
         self.assertEqual(compute_monitor_crop_box((3840, 1080), "monitor:1", mons), (1920, 0, 3840, 1080))
 
     def test_crop_for_monitor_and_region(self) -> None:

@@ -61,6 +61,7 @@ class EditorView(Gtk.Box):
         self._font_size = 20.0
         self._fit_mode = True
         self._zoom = 1.0
+        self._last_scroll_size: Tuple[int, int] = (0, 0)
 
         self._tool_buttons: dict[str, Gtk.ToggleButton] = {}
         self._swatch_buttons: dict[str, Gtk.Button] = {}
@@ -228,10 +229,9 @@ class EditorView(Gtk.Box):
         drag.connect("drag-end", self._on_canvas_drag_end)
         self._drawing.add_controller(drag)
 
-        resize_ctrl = Gtk.EventControllerMotion()
-        self._scroll.connect("notify::width", lambda *_a: self._update_canvas_size())
-        self._scroll.connect("notify::height", lambda *_a: self._update_canvas_size())
-        self._drawing.add_controller(resize_ctrl)
+        self._scroll.get_hadjustment().connect("notify::page-size", lambda *_a: self._schedule_canvas_resize())
+        self._scroll.get_vadjustment().connect("notify::page-size", lambda *_a: self._schedule_canvas_resize())
+        self._scroll.connect("map", lambda *_a: self._schedule_canvas_resize())
 
         key_ctrl = Gtk.EventControllerKey()
         key_ctrl.connect("key-pressed", self._on_key_pressed)
@@ -319,10 +319,15 @@ class EditorView(Gtk.Box):
         self._active_draft = None
         self._selected_index = None
         self._stack.set_visible_child_name("canvas")
+        self._last_scroll_size = (0, 0)
         self._update_canvas_size()
+        self._schedule_canvas_resize()
         self._update_info_label()
         self._refresh_action_sensitivity()
         self._drawing.queue_draw()
+
+    def _schedule_canvas_resize(self) -> None:
+        GLib.idle_add(lambda: (self._update_canvas_size(), False)[1])
 
     def _update_info_label(self) -> None:
         if self._surface is None:
@@ -335,15 +340,23 @@ class EditorView(Gtk.Box):
         if self._surface is None or self._img_w <= 0 or self._img_h <= 0:
             return
         if self._fit_mode:
-            avail_w = max(240, self._scroll.get_width() - 24)
-            avail_h = max(200, self._scroll.get_height() - 24)
+            scroll_w = self._scroll.get_width()
+            scroll_h = self._scroll.get_height()
+            if scroll_w < 80 or scroll_h < 80:
+                scroll_w = max(scroll_w, self._window.get_width() - 32, 720)
+                scroll_h = max(scroll_h, self._window.get_height() - 160, 480)
+            self._last_scroll_size = (self._scroll.get_width(), self._scroll.get_height())
+            avail_w = max(240, scroll_w - 28)
+            avail_h = max(200, scroll_h - 28)
             self._zoom = min(1.0, avail_w / self._img_w, avail_h / self._img_h)
         else:
             self._zoom = 1.0
         disp_w = max(1, int(round(self._img_w * self._zoom)))
         disp_h = max(1, int(round(self._img_h * self._zoom)))
-        self._drawing.set_content_width(disp_w)
-        self._drawing.set_content_height(disp_h)
+        if self._drawing.get_content_width() != disp_w or self._drawing.get_content_height() != disp_h:
+            self._drawing.set_content_width(disp_w)
+            self._drawing.set_content_height(disp_h)
+            self._drawing.queue_draw()
 
     def _to_image_coords(self, wx: float, wy: float) -> Tuple[float, float]:
         z = max(0.05, self._zoom)
@@ -611,6 +624,10 @@ class EditorView(Gtk.Box):
     def _on_draw(self, _area: Gtk.DrawingArea, ctx: cairo.Context, width: int, height: int) -> None:
         if self._surface is None or width <= 0 or height <= 0:
             return
+        if self._fit_mode:
+            cur_scroll = (self._scroll.get_width(), self._scroll.get_height())
+            if cur_scroll[0] > 80 and cur_scroll != self._last_scroll_size:
+                self._schedule_canvas_resize()
         ctx.save()
         ctx.scale(self._zoom, self._zoom)
         ctx.set_source_surface(self._surface, 0, 0)

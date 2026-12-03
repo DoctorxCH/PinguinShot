@@ -12,9 +12,9 @@ Created by **Martin Kurka ([DoctorxCH](https://github.com/DoctorxCH/PinguinKnips
 
 ## Key Features
 
-- **Windows-Style Instant Freeform Capture (`Shift + Win + 3`):** freezes the screen immediately as-is and lets you drag a crisp rectangle across any monitor.
-- **Multi-Monitor Fullscreen (`Shift + Win + 2`):** capture all connected monitors combined or only your primary/selected monitor (configurable in Settings).
-- **Active Window Capture (`Shift + Win + 4`):** capture the current window via native desktop integration.
+- **Windows-Style Instant Freeform Capture (`Ctrl + Win + 3`):** freezes the screen immediately as-is and lets you drag a crisp rectangle across any monitor.
+- **Multi-Monitor Fullscreen (`Ctrl + Win + 2`):** capture all connected monitors combined, the current monitor (active window), primary monitor, or a specific monitor (configurable in Settings).
+- **Active Window Capture (`Ctrl + Win + 4`):** capture the current window directly (or 1-click window frame on GNOME Wayland without Fedora's system picker).
 - **Built-in Cairo Annotation Editor:**
   - Freehand **Pen** & **Highlighter** with customizable colors and stroke widths
   - **PDF-style Arrows**, **Rectangles**, **Circles / Ellipses**
@@ -71,7 +71,7 @@ cd pinguin-knips
 
 This installs PinguinKnips into `~/.local/share/pinguin-knips/app`, `~/.local/bin/pinguin-knips`, plus the `.desktop` launcher and scalable SVG penguin icon.
 
-To register the default global shortcuts (`Shift + Win + 2`, `Shift + Win + 3`, `Shift + Win + 4`) in GNOME, click **Sync to GNOME** inside the **Shortcuts** tab (or run `pinguin-knips --sync-shortcuts`).
+To register the default global shortcuts (`Ctrl + Win + 2`, `Ctrl + Win + 3`, `Ctrl + Win + 4`) in GNOME, click **Sync to GNOME** inside the **Shortcuts** tab (or run `pinguin-knips --sync-shortcuts`).
 
 **Uninstall:**
 ```bash

@@ -94,6 +94,7 @@ class SettingsView(Gtk.Box):
 
         self._monitor_options = [
             ("all", t("settings.monitor_all")),
+            ("current", t("settings.monitor_current")),
             ("primary", t("settings.monitor_primary")),
         ]
         for mon in get_monitors_info():
@@ -111,6 +112,21 @@ class SettingsView(Gtk.Box):
         mon_row.set_selected(sel_idx)
         mon_row.connect("notify::selected", self._on_monitor_changed)
         cap_grp.add(mon_row)
+
+        win_modes = ["overlay", "portal"]
+        win_row = Adw.ComboRow(
+            title=GLib.markup_escape_text(t("settings.window_mode")),
+            model=Gtk.StringList.new([
+                t("settings.window_mode_overlay"),
+                t("settings.window_mode_portal"),
+            ]),
+        )
+        win_row.set_selected(0 if self._config.window_capture_mode == "overlay" else 1)
+        win_row.connect(
+            "notify::selected",
+            lambda r, _p: self._update_cfg(window_capture_mode=win_modes[r.get_selected()]),
+        )
+        cap_grp.add(win_row)
 
         sw_cursor = Adw.SwitchRow(
             title=GLib.markup_escape_text(t("settings.include_cursor")),
