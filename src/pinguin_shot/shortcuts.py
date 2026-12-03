@@ -43,6 +43,7 @@ MODIFIER_CANONICAL_ORDER = ("<Primary>", "<Super>", "<Alt>", "<Shift>")
 MODIFIER_ALIASES = {
     "ctrl": "<Primary>",
     "control": "<Primary>",
+    "<ctrl>": "<Primary>",
     "<control>": "<Primary>",
     "<primary>": "<Primary>",
     "win": "<Super>",
@@ -107,6 +108,7 @@ class ShortcutEntry:
     editable: bool = False
     deletable: bool = False
     schema: str = ""
+    schema_dir: str = ""
     key: str = ""
     custom_path: str = ""
     command: str = ""
@@ -309,7 +311,114 @@ def _scan_gnome_gsettings() -> List[ShortcutEntry]:
         except Exception:
             pass
 
+    _scan_gnome_extension_schemas(schema_src, entries)
     return entries
+
+
+_EXT_KEY_HINTS = ("hotkey", "keybinding", "shortcut", "binding", "toggle", "clear", "prev", "next")
+
+
+def _looks_like_shortcut_key(key_name: str, current_vals: List[str], default_vals: List[str]) -> bool:
+    low = key_name.lower()
+    if any(h in low for h in _EXT_KEY_HINTS):
+        return True
+    for val in current_vals + default_vals:
+        if "<" in val and ">" in val:
+            return True
+    return False
+
+
+def _scan_gnome_extension_schemas(schema_src: object, entries: List[ShortcutEntry]) -> None:
+    """Scan GNOME Shell extension GSettings schemas (e.g. Dash to Dock, Clipboard Indicator)."""
+    try:
+        import gi
+
+        gi.require_version("Gio", "2.0")
+        from gi.repository import Gio
+    except Exception:
+        return
+
+    seen_ids = {e.id for e in entries}
+    ext_dirs: List[Path] = []
+    for base in (
+        Path.home() / ".local" / "share" / "gnome-shell" / "extensions",
+        Path("/usr/share/gnome-shell/extensions"),
+    ):
+        if base.is_dir():
+            for child in sorted(base.iterdir()):
+                sdir = child / "schemas"
+                if (sdir / "gschemas.compiled").is_file():
+                    ext_dirs.append(sdir)
+
+    candidates: List[Tuple[str, object, str]] = []
+    for sdir in ext_dirs:
+        try:
+            ext_src = Gio.SettingsSchemaSource.new_from_directory(str(sdir), schema_src, False)
+            non_reloc, _reloc = ext_src.list_schemas(False)
+            for sid in sorted(non_reloc):
+                if sid.startswith("org.gnome.shell.extensions."):
+                    sobj = ext_src.lookup(sid, False)
+                    if sobj is not None:
+                        candidates.append((sid, sobj, str(sdir)))
+        except Exception:
+            continue
+
+    # Also check system-installed extension schemas in default schema source
+    try:
+        non_reloc, _reloc = schema_src.list_schemas(True)  # type: ignore[attr-defined]
+        for sid in sorted(non_reloc):
+            if sid.startswith("org.gnome.shell.extensions."):
+                sobj = schema_src.lookup(sid, True)  # type: ignore[attr-defined]
+                if sobj is not None:
+                    candidates.append((sid, sobj, ""))
+    except Exception:
+        pass
+
+    for sid, sobj, sdir_str in candidates:
+        try:
+            settings = (
+                Gio.Settings.new_full(sobj, None, None)
+                if sdir_str
+                else Gio.Settings.new(sid)
+            )
+        except Exception:
+            continue
+        ext_short = sid.removeprefix("org.gnome.shell.extensions.")
+        for key_name in sorted(sobj.list_keys()):  # type: ignore[attr-defined]
+            entry_id = f"gsettings:{sid}:{key_name}"
+            if entry_id in seen_ids:
+                continue
+            schema_key = sobj.get_key(key_name)  # type: ignore[attr-defined]
+            if schema_key.get_value_type().dup_string() != "as":
+                continue
+            try:
+                current_vals = list(settings.get_strv(key_name))
+                default_var = schema_key.get_default_value()
+                default_vals = list(default_var.unpack()) if default_var is not None else []
+            except Exception:
+                continue
+            if not _looks_like_shortcut_key(key_name, current_vals, default_vals):
+                continue
+
+            seen_ids.add(entry_id)
+            summary = schema_key.get_summary() or _humanize_key_name(key_name)
+            desc = schema_key.get_description() or ""
+            entries.append(
+                ShortcutEntry(
+                    id=entry_id,
+                    source=f"gnome-ext:{ext_short}",
+                    category="system",
+                    name=f"{ext_short}: {summary}",
+                    description=desc,
+                    accelerators=[a for a in current_vals if a],
+                    default_accelerators=[a for a in default_vals if a],
+                    editable=True,
+                    deletable=False,
+                    schema=sid,
+                    schema_dir=sdir_str,
+                    key=key_name,
+                )
+            )
 
 
 def _scan_kde_shortcuts(config_home: Path) -> List[ShortcutEntry]:
@@ -611,6 +720,21 @@ def _write_kde_shortcut(entry: ShortcutEntry, new_accels: List[str]) -> bool:
     return True
 
 
+def _open_gsettings_for_entry(entry: ShortcutEntry):
+    import gi
+
+    gi.require_version("Gio", "2.0")
+    from gi.repository import Gio
+
+    if entry.schema_dir:
+        default_src = Gio.SettingsSchemaSource.get_default()
+        ext_src = Gio.SettingsSchemaSource.new_from_directory(entry.schema_dir, default_src, False)
+        schema_obj = ext_src.lookup(entry.schema, False)
+        if schema_obj is not None:
+            return Gio.Settings.new_full(schema_obj, None, None)
+    return Gio.Settings.new(entry.schema)
+
+
 def set_shortcut_accelerators(
     entry: ShortcutEntry,
     new_accels: List[str],
@@ -637,12 +761,7 @@ def set_shortcut_accelerators(
         return True
 
     if entry.schema and entry.key and entry.source.startswith("gnome-"):
-        import gi
-
-        gi.require_version("Gio", "2.0")
-        from gi.repository import Gio
-
-        s = Gio.Settings.new(entry.schema)
+        s = _open_gsettings_for_entry(entry)
         s.set_strv(entry.key, cleaned)
         entry.accelerators = cleaned
         return True
@@ -683,12 +802,7 @@ def reset_shortcut(entry: ShortcutEntry, cfg: AppConfig) -> bool:
         return set_shortcut_accelerators(entry, [default_acc] if default_acc else [], cfg)
 
     if entry.schema and entry.key and entry.source.startswith("gnome-") and entry.source != "gnome-custom":
-        import gi
-
-        gi.require_version("Gio", "2.0")
-        from gi.repository import Gio
-
-        s = Gio.Settings.new(entry.schema)
+        s = _open_gsettings_for_entry(entry)
         s.reset(entry.key)
         entry.accelerators = [a for a in s.get_strv(entry.key) if a]
         cfg.disabled_shortcut_backups.pop(entry.id, None)

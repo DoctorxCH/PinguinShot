@@ -22,6 +22,7 @@ from pinguin_shot.shortcuts import (
 class TestShortcuts(unittest.TestCase):
     def test_normalization_and_display(self) -> None:
         self.assertEqual(normalize_accelerator("<Super><Shift>2"), "<Super><Shift>2")
+        self.assertEqual(normalize_accelerator("<Ctrl><Super>2"), "<Primary><Super>2")
         self.assertEqual(normalize_accelerator("Meta+Shift+2"), "<Super><Shift>2")
         self.assertEqual(normalize_accelerator("<Shift><Super>quotedbl"), "<Super><Shift>2")
         self.assertEqual(normalize_accelerator("<Control><Alt>t"), "<Primary><Alt>t")
