@@ -81,6 +81,18 @@ To register the default global shortcuts (`Ctrl + Win + 2`, `Ctrl + Win + 3`, `C
 
 ---
 
+## More Pinguin Apps by DoctorxCH
+
+| App | Description | Repository |
+| --- | --- | --- |
+| **PinguinInstaller** | Drag & drop installer for archives, AppImages, `.deb`, and `.exe` | [GitHub](https://github.com/DoctorxCH/PinguinInstaller) |
+| **PinguinManager** | Task Manager, performance graphs, and logical storage analyzer | [GitHub](https://github.com/DoctorxCH/PinguinManager) |
+| **PinguinTerminal** | Beginner-friendly terminal with live explanations and 1-click commands | [GitHub](https://github.com/DoctorxCH/PinguinTerminal) |
+| **PinguinPhone** | Android screen mirroring, control, and USB file transfer | [GitHub](https://github.com/DoctorxCH/PinguinPhone) |
+| **PinguinShot** | Screenshot studio, annotation editor, and system shortcut manager | [GitHub](https://github.com/DoctorxCH/PinguinShot) |
+
+---
+
 ## Support the Project
 
 If PinguinShot makes your Linux workflow smoother, consider buying me a coffee:

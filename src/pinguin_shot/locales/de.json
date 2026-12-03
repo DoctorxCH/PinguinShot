@@ -183,5 +183,11 @@
   "support.body": "PinguinShot ist freie Open-Source-Software für Fedora & Linux. Wenn dir die App hilft, freue ich mich über einen Kaffee!",
   "support.qr_caption": "Mit dem Smartphone scannen oder direkt im Browser öffnen",
   "support.open_btn": "Buy Me a Coffee öffnen",
-  "support.subtle": "PinguinShot unterstützen · Buy Me a Coffee"
+  "support.subtle": "PinguinShot unterstützen · Buy Me a Coffee",
+  "about.suite_installer": "🐧 PinguinInstaller – Drag-&-Drop App-Installer",
+  "about.suite_manager": "🐧 PinguinManager – Systemmonitor & Bereinigung",
+  "about.suite_terminal": "🐧 PinguinTerminal – Einsteiger-Terminal & Befehle",
+  "about.suite_phone": "🐧 PinguinPhone – Android-Bildschirm & USB-Dateien",
+  "about.suite_shot": "🐧 PinguinShot – Screenshots, Editor & Tastenkürzel",
+  "about.suite_all": "🐧 Alle Pinguin-Apps von DoctorxCH auf GitHub"
 }
