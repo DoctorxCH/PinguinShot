@@ -57,7 +57,7 @@ class TestShortcuts(unittest.TestCase):
             cfg_home = Path(tmp)
             kde_file = cfg_home / "kglobalshortcutsrc"
             kde_file.write_text(
-                "[spectacle.desktop]\nRectangularRegion=Meta+Shift+3,Meta+Shift+3,Capture Rectangular Region\n",
+                "[spectacle.desktop]\nRectangularRegion=Ctrl+Meta+3,Ctrl+Meta+3,Capture Rectangular Region\n",
                 encoding="utf-8",
             )
             sway_dir = cfg_home / "sway"
@@ -87,7 +87,7 @@ class TestShortcuts(unittest.TestCase):
             self.assertFalse(kde_entry.enabled)
             self.assertTrue(enable_shortcut(kde_entry, app_cfg))
             self.assertTrue(kde_entry.enabled)
-            self.assertEqual(kde_entry.accelerators, ["<Super><Shift>3"])
+            self.assertEqual(kde_entry.accelerators, ["<Control><Super>3"])
 
 
 if __name__ == "__main__":
